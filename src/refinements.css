@@ -79,13 +79,14 @@
   .motor-public .shell{width:calc(100% - 32px)}
   .motor-public .header-inner{min-height:58px}
   .motor-public .site-header nav{top:58px}
-  .motor-public .motor-hero{min-height:clamp(520px,82svh,720px)}
-  .motor-public .motor-hero .hero-inner{padding:88px 0 56px}
-  .motor-public .motor-hero .hero-logo{height:clamp(70px,18vw,104px);max-width:min(320px,86vw);padding:7px 12px;margin-bottom:14px}
-  .motor-public .motor-hero h1.hero-brand{font-size:clamp(44px,13vw,72px);margin-bottom:16px}
-  .motor-public .motor-hero .auto-gallery img{object-position:center 42%;transform:scale(1.22)}
+  .motor-public .motor-hero{min-height:0;height:auto;align-items:start}
+  .motor-public .motor-hero .hero-inner{padding:22px 0 28px}
+  .motor-public .motor-hero .hero-logo{height:clamp(64px,16vw,92px);max-width:min(280px,82vw);padding:6px 10px;margin-bottom:10px}
+  .motor-public .motor-hero h1.hero-brand{font-size:clamp(40px,11.5vw,64px);margin-bottom:12px}
+  .motor-public .motor-hero .hero-lead{margin-bottom:16px}
+  .motor-public .motor-hero .auto-gallery img{object-position:center 46%;transform:scale(1.28)}
   .motor-public .motor-hero .auto-gallery:not(:has(.gallery-current)) img:first-child,
-  .motor-public .motor-hero .auto-gallery .gallery-current{transform:scale(1.16)}
+  .motor-public .motor-hero .auto-gallery .gallery-current{transform:scale(1.2)}
   .motor-public .page-hero{min-height:218px;padding:50px 0 27px}
   .motor-public .catalogue{padding-block:35px 44px;scroll-margin-top:58px}
   .login-visual{min-height:212px}
