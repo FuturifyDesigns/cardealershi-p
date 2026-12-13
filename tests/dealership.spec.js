@@ -86,11 +86,11 @@ test('manager alone provisions staff, scopes sales leads and revokes access',asy
   await page.getByRole('button',{name:'Create staff account',exact:true}).click()
   await expect(page.getByText('Staff account created.')).toBeVisible()
 
-  await signIn(request,'manager')
-  const managerData=await (await request.get('/api/staff/workspace')).json()
-  expect((await request.post('/api/staff/team',{data:{name:'Privileged account',email:'other@example.com',password:'TemporarySale!54',role:'owner'}})).status()).toBe(400)
+  const managerRequest=page.request
+  const managerData=await (await managerRequest.get('/api/staff/workspace')).json()
+  expect((await managerRequest.post('/api/staff/team',{data:{name:'Privileged account',email:'other@example.com',password:'TemporarySale!54',role:'owner'}})).status()).toBe(400)
   const owner=managerData.team.find(item=>item.role==='owner')
-  expect((await request.patch('/api/staff/team/'+owner.id,{data:{role:'sales',active:0}})).status()).toBe(403)
+  expect((await managerRequest.patch('/api/staff/team/'+owner.id,{data:{role:'sales',active:0}})).status()).toBe(403)
   const newSeller=managerData.team.find(item=>item.name==='New Salesperson')
   const vehicle = managerData.vehicles[0]
   const requestResult = await request.post('/api/requests',{multipart:{
@@ -98,7 +98,7 @@ test('manager alone provisions staff, scopes sales leads and revokes access',asy
   }})
   expect(requestResult.status(),await requestResult.text()).toBe(201)
   const lead = await requestResult.json()
-  await patch(request,'leads',lead.id,{assigned_to:newSeller.id,follow_up:date})
+  await patch(managerRequest,'leads',lead.id,{assigned_to:newSeller.id,follow_up:date})
   const seller=await playwright.request.newContext({baseURL})
   expect((await seller.post('/api/login',{data:{email:'new-sales@example.com',password:'TemporarySale!52'}})).status()).toBe(200)
   const salesData=await (await seller.get('/api/staff/workspace')).json()
