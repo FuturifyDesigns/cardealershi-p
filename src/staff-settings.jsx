@@ -1,6 +1,7 @@
 import React,{useEffect,useState} from 'react'
 import { Download } from 'lucide-react'
 import { api,backend,pula,title } from './api'
+import { useSupabase } from './supabase'
 import { Notice } from './main'
 import { DataTable,relatedLabel } from './staff-record'
 import { currency,roles } from './staff-fields'
@@ -22,7 +23,7 @@ export function Reports({data,pollUpdates}){
   return <><div className="staff-panel"><div className="report-filters">
     {[['from','From'],['to','To']].map(([key,label])=><label key={key}>{label}<input type="date" value={filters[key]||''} onChange={event=>setFilters({...filters,[key]:event.target.value})}/></label>)}
     {[['vehicle','Vehicle','vehicles'],['salesperson','Salesperson','team'],['supplier','Supplier','suppliers']].map(([key,label,table])=><label key={key}>{label}<select value={filters[key]||''} onChange={event=>setFilters({...filters,[key]:event.target.value})}><option value="">All</option>{data[table]?.map(item=><option key={item.id} value={item.id}>{relatedLabel(data,table,item)}</option>)}</select></label>)}
-    </div><div className="record-actions">{[['pdf','PDF'],['xlsx','Excel']].map(([format,label])=><a key={format} className="button outline" href={backend+'/api/staff/reports?'+query+'&format='+format}><Download size={16}/> Export {label}</a>)}</div></div>
+    </div>{useSupabase ? <p className="field-hint">On-screen reports are shown below. PDF and Excel exports will follow in a later update.</p> : <div className="record-actions">{[['pdf','PDF'],['xlsx','Excel']].map(([format,label])=><a key={format} className="button outline" href={backend+'/api/staff/reports?'+query+'&format='+format}><Download size={16}/> Export {label}</a>)}</div>}</div>
     <Notice error>{error}</Notice>{result&&<>
     <div className="metrics">{[['Revenue','revenue'],['Vehicle costs','acquisition'],['Vehicle expenses','vehicleExpenses'],['Vehicle profit','profit'],['Overhead','overhead'],['Net after overhead','net']].map(([label,key])=><div className="metric" key={key}><span>{label}</span><strong>{pula(result.totals[key])}</strong></div>)}</div>
     {[
