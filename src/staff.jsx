@@ -10,7 +10,13 @@ import { DataTable,display,fieldLabel,RecordDialog } from './staff-record'
 import { Team,Reports,Audit,SettingsForm } from './staff-settings'
 
 const icons={vehicles:CarFront,leads:Users,customers:Users,interactions:ClipboardList,deals:FileText,payments:Wallet,instalments:CalendarClock,suppliers:Users,orders:ClipboardList,expenses:Wallet}
-export default function Staff({brand}) {
+class StaffErrorBoundary extends React.Component {
+  constructor(props){super(props);this.state={error:''}}
+  static getDerivedStateFromError(error){return{error:error.message||'Staff portal failed to render'}}
+  render(){return this.state.error?<main className="waiting"><Notice error>{this.state.error}</Notice><button className="button dark" onClick={()=>location.reload()}>Reload</button></main>:this.props.children}
+}
+export default function Staff(props){return <StaffErrorBoundary><StaffApp {...props}/></StaffErrorBoundary>}
+function StaffApp({brand}) {
   const [staff,setStaff]=useState(undefined)
   const [data,setData]=useState(null)
   const [reminders,setReminders]=useState([])
@@ -88,11 +94,12 @@ export default function Staff({brand}) {
   const sellerQueue=active==='seller-requests'
   const table=sellerQueue?'leads':active
   const info=modules[table]
-  const rows=data[table]?.filter(item=>sellerQueue ? isSellerRequest(item.kind) : table!=='leads' || !['owner','manager'].includes(staff.role) || !isSellerRequest(item.kind))
+  const rows=(data[table]||[]).filter(item=>sellerQueue ? isSellerRequest(item.kind) : table!=='leads' || !['owner','manager'].includes(staff.role) || !isSellerRequest(item.kind))
   const open=(section,record)=>setEditor({section,record})
   async function changed(message='Changes saved'){await refresh();setEditor(null);setToast(message)}
+  const brand=data.brand||{name:'Motorhouse',location:'',email:'',phone:'',logo:''}
   return <div className="staff-app">
-    <aside className={'staff-sidebar '+(drawer?'open':'')}><Brand brand={data.brand} light/><nav aria-label="Staff navigation">
+    <aside className={'staff-sidebar '+(drawer?'open':'')}><Brand brand={brand} light/><nav aria-label="Staff navigation">
       {tabs.map(([key,label,Icon])=><a href={hrefFor('/staff/'+key)} key={key} aria-current={active===key?'page':undefined}><Icon size={17}/><span>{label}</span>{key==='reminders'&&reminders.length>0&&<b>{reminders.length}</b>}</a>)}
     </nav><a className="showroom-link" href={hrefFor('/')}>Public showroom <ArrowUpRight size={15}/></a></aside>
     {drawer&&<button className="drawer-layer" aria-label="Close navigation" onClick={()=>setDrawer(false)}/>}

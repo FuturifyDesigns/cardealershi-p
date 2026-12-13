@@ -123,15 +123,12 @@ async function logout() {
 }
 
 async function workspace() {
-  const staff = await currentStaff()
+  await currentStaff()
   const tables = ['vehicles', 'leads', 'customers', 'interactions', 'deals', 'payments', 'instalments', 'suppliers', 'orders', 'expenses']
-  const result = {}
+  const result = Object.fromEntries(tables.map(table => [table, []]))
   for (const table of tables) {
     const { data, error } = await supabase.from(table).select('*').order('id', { ascending: false })
-    if (error) {
-      if (/permission|policy|RLS/i.test(error.message)) continue
-      fail(error.message, 500)
-    }
+    if (error) continue
     result[table] = (data || []).map(row => row.photos != null ? { ...row, photos: asPhotos(row.photos) } : row)
   }
   const { data: team } = await supabase.from('staff').select('id,name,role,email,active').order('name')
@@ -373,14 +370,22 @@ export async function supabaseApi(path, options = {}) {
   fail('Endpoint not found', 404)
 }
 
-export function watchSupabase(refresh, unauthorized) {
-  const channel = supabase
-    .channel('dealership-live')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'vehicles' }, () => { refresh().catch(() => {}) })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'leads' }, () => { refresh().catch(() => {}) })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'settings' }, () => { refresh().catch(() => {}) })
-    .subscribe(status => {
-      if (status === 'CHANNEL_ERROR') unauthorized?.(Object.assign(new Error('Live updates unavailable'), { status: 0 }))
-    })
-  return () => { supabase.removeChannel(channel) }
+export function watchSupabase(refresh) {
+  let channel
+  try {
+    channel = supabase
+      .channel('dealership-live-' + Math.random().toString(36).slice(2, 8))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'vehicles' }, () => { refresh().catch(() => {}) })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'leads' }, () => { refresh().catch(() => {}) })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'settings' }, () => { refresh().catch(() => {}) })
+      .subscribe()
+  } catch {
+    const timer = setInterval(() => { refresh().catch(() => {}) }, 30000)
+    return () => clearInterval(timer)
+  }
+  const timer = setInterval(() => { refresh().catch(() => {}) }, 60000)
+  return () => {
+    clearInterval(timer)
+    if (channel) supabase.removeChannel(channel)
+  }
 }
