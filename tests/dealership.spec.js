@@ -72,7 +72,7 @@ test('mobile catalogue, filters, details, test-drive enquiry and private consign
 })
 
 test('manager alone provisions staff, scopes sales leads and revokes access',async({page,request,playwright,baseURL})=>{
-  await page.goto('/#/staff')
+  await page.goto('/staff')
   await signIn(request,'owner')
   expect((await request.post('/api/staff/team',{data:{name:'Unauthorised'}})).status()).toBe(403)
   await page.getByLabel('Email address').fill('manager@motorhouse.demo')
@@ -127,7 +127,7 @@ test('purchase receipt, quote, stock sync, deposits, instalments, profit and exp
   const customerId=await create(request,'customers',customer)
   const deal={vehicle_id:vehicleId,customer_id:customerId,salesperson_id:staff.id,agreed:200000,stage:'quote',payment_type:'instalment',notes:'Signed terms to be reviewed'}
   const dealId=await create(request,'deals',deal)
-  await page.goto('/#/vehicle/'+vehicleId)
+  await page.goto('/vehicle/'+vehicleId)
   await expect(page.getByText('Available',{exact:true})).toBeVisible()
   await patch(request,'deals',dealId,{stage:'reserved'})
   await expect(page.getByText('Reserved',{exact:true})).toBeVisible()
@@ -167,7 +167,7 @@ test('purchase receipt, quote, stock sync, deposits, instalments, profit and exp
 
 test('public screens stay responsive and demo role signs into staff on mobile',async({page,request})=>{
   await page.setViewportSize({width:320,height:740})
-  await page.goto('/#/staff')
+  await page.goto('/staff')
   await page.getByLabel('Email address').fill('sales@motorhouse.demo')
   await page.getByLabel('Password',{exact:true}).fill(demoPasswords.sales)
   await page.getByRole('button',{name:'Sign in',exact:true}).click()
@@ -209,9 +209,9 @@ test('about, contact, carousel and sign-in portal work from public navigation',a
   const {leads}=await (await request.get('/api/staff/workspace')).json()
   expect(leads.find(item=>item.email==='contact-tester@example.com')).toMatchObject({kind:'contact',message:'I would like to arrange a visit.'})
   const link=nav.getByRole('link',{name:'Sign in',exact:true})
-  await expect(link).toHaveAttribute('href','#/staff')
+  await expect(link).toHaveAttribute('href','/staff')
   await link.click()
-  await expect(page).toHaveURL(/#\/staff$/)
+  await expect(page).toHaveURL(/staff$/)
   await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible()
 })
 
@@ -223,7 +223,7 @@ test('hero and card galleries autoplay with distinct images and reduced-motion s
   await expect(gallery.getByRole('button')).toHaveCount(0)
   const images=new Set(await gallery.locator('img').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('src'))))
   for(const route of ['showroom','about','contact']){
-    await page.goto('/#/'+route)
+    await page.goto('/'+route)
     const slides=page.locator('.page-hero .auto-gallery img')
     await expect(slides).toHaveCount(2)
     for(const image of await slides.evaluateAll(nodes=>nodes.map(node=>node.getAttribute('src')))){
@@ -231,7 +231,7 @@ test('hero and card galleries autoplay with distinct images and reduced-motion s
       images.add(image)
     }
   }
-  await page.goto('/#/showroom')
+  await page.goto('/showroom')
   const card=page.locator('.vehicle-card .auto-gallery').first()
   await expect(card.locator('img')).toHaveCount(2)
   expect(await card.locator('img').evaluateAll(images=>images.every(img=>img.loading==='eager'))).toBe(true)
@@ -245,7 +245,7 @@ test('hero and card galleries autoplay with distinct images and reduced-motion s
 })
 
 test('admin vehicle form blocks invalid data in the browser and at the API',async({page,request})=>{
-  await page.goto('/#/staff')
+  await page.goto('/staff')
   await page.getByLabel('Email address').fill('manager@motorhouse.demo')
   await page.getByLabel('Password',{exact:true}).fill(demoPasswords.manager)
   await page.getByRole('button',{name:'Show password'}).click()
@@ -275,14 +275,14 @@ test('owner can create update and delete showroom stock live',async({page,reques
   const created=await create(request,'vehicles',{...listing,vin:'MOTORHOUSECRUD001',make:'CRUD',model:'LiveStock'})
   const viewer=await browser.newPage()
   try{
-    await viewer.goto(new URL('/#/showroom',baseURL).href)
+    await viewer.goto(new URL('/showroom',baseURL).href)
     await expect(viewer.getByRole('link',{name:'CRUD LiveStock',exact:true})).toBeVisible({timeout:5000})
     await patch(request,'vehicles',created,{price:210000,description:'Updated live listing'})
     await expect.poll(async()=>{
       const catalogue=await (await request.get('/api/catalogue')).json()
       return catalogue.vehicles.find(item=>item.id===created)?.price
     }).toBe(21000000)
-    await page.goto('/#/staff')
+    await page.goto('/staff')
     await page.getByLabel('Email address').fill('owner@motorhouse.demo')
     await page.getByLabel('Password',{exact:true}).fill(demoPasswords.owner)
     await page.getByRole('button',{name:'Sign in',exact:true}).click()
@@ -295,14 +295,14 @@ test('owner can create update and delete showroom stock live',async({page,reques
   }finally{await viewer.close()}
 })
 test('manager reviews a seller submission and publishes selected photos live',async({page,request,browser})=>{
-  await page.goto('/#/staff')
+  await page.goto('/staff')
   await page.getByLabel('Email address').fill('manager@motorhouse.demo')
   await page.getByLabel('Password',{exact:true}).fill(demoPasswords.manager)
   await page.getByRole('button',{name:'Sign in',exact:true}).click()
   await page.getByRole('link',{name:'Showroom submissions',exact:true}).click()
   const viewer=await browser.newPage()
   try{
-    await viewer.goto(new URL('/#/showroom',page.url()).href)
+    await viewer.goto(new URL('/showroom',page.url()).href)
     await expect(viewer.locator('.vehicle-card').first()).toBeVisible()
     const photos=['hero','road'].map(name=>new File([readFileSync('public/cars/'+name+'.jpg')],name+'.jpg',{type:'image/jpeg'}))
     const form={kind:'consignment',name:'Seller Review QA',email:'private-seller@example.com',car_details:'Silver Demo Rover with 30,000 km. Private note 71234567.'}

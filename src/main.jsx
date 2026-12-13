@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { ArrowRight, ArrowUpRight, Calendar, CarFront, CircleCheck, Fuel, Gauge, MapPin, Menu, Settings2, X } from 'lucide-react'
 import gsap from 'gsap'
 import { api, asset, backend, distance, pula, title, vehicleName, watchUpdates } from './api'
+import { currentRoute, hrefFor, onRouteChange } from './routes'
 import { publicSettings, sampleVehicles } from './sample'
 import { About, ContactPage, Footer, Hero, HomeIntro, PageHero, showroomLink } from './showroom'
 import './style.css'
@@ -13,15 +14,8 @@ import './refinements.css'
 const Staff = lazy(() => import('./staff'))
 const staticPreview = import.meta.env.VITE_STATIC_PREVIEW === '1' || window.location.hostname.endsWith('.github.io')
 const sampleCatalogue = sampleVehicles.map(item => ({...item,price:item.price*100}))
-const currentRoute = () => {
-  const hash = window.location.hash.slice(1)
-  if (hash === '/sell' || hash === '/sign-in') return hash === '/sell' ? '/showroom/list-your-car' : '/staff'
-  if (hash === 'browse') return '/showroom'
-  if (!hash && window.location.pathname.replace(/\/$/,'').endsWith('/admin')) return '/staff'
-  return hash || '/'
-}
 const listingFormRoute = '/showroom/list-your-car'
-const staffLink = '#/staff'
+const staffLink = hrefFor('/staff')
 const today = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Gaborone',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
 const initialFilters = {make:'',model:'',year:'',price:'',mileage:'',condition:''}
 
@@ -29,7 +23,7 @@ export function Notice({error,children}) {
   return children ? <p className={'notice '+(error ? 'error' : 'success')} role={error ? 'alert' : 'status'}>{children}</p> : null
 }
 export function Brand({brand,light=false}) {
-  return <a className={'brand '+(light ? 'light' : '')} href="#/" aria-label={brand.name+' home'}>
+  return <a className={'brand '+(light ? 'light' : '')} href={hrefFor('/')} aria-label={brand.name+' home'}>
     {brand.logo ? <img src={asset(brand.logo)} alt="" /> : <img className="demo-mark" src={asset('/motorhouse-mark.png')} alt=""/>}
     <span>{brand.name}<small>Motor dealership</small></span>
   </a>
@@ -84,17 +78,12 @@ function App() {
     })
     return () => { active = false; events?.close(); stopWatching?.(); clearInterval(timer) }
   },[])
-  useEffect(() => {
-    const change = () => {
-      const next = currentRoute()
-      setRoute(next)
-      setMenu(false)
-      setForm(null)
-      if(next!==listingFormRoute)window.scrollTo(0,0)
-    }
-    window.addEventListener('hashchange',change)
-    return () => window.removeEventListener('hashchange',change)
-  },[])
+  useEffect(() => onRouteChange(next => {
+    setRoute(next)
+    setMenu(false)
+    setForm(null)
+    if(next!==listingFormRoute)window.scrollTo(0,0)
+  }),[])
   useEffect(() => {
     if(route===listingFormRoute && mode!=='loading'){
       const target=document.getElementById('list-your-car')
@@ -139,10 +128,10 @@ function App() {
       <Brand brand={brand}/>
       <button className="icon-button mobile-menu" type="button" aria-label={menu ? 'Close menu' : 'Open menu'} aria-expanded={menu} onClick={()=>setMenu(!menu)}>{menu ? <X/> : <Menu/>}</button>
       <nav aria-label="Main navigation" className={menu ? 'open' : ''}>
-        <a href="#/" aria-current={home ? 'page' : undefined}>Home</a>
-        <a href="#/showroom" aria-current={(showroom || listingForm) ? 'page' : undefined}>Showroom</a>
-        <a href="#/about" aria-current={route==='/about' ? 'page' : undefined}>About</a>
-        <a href="#/contact" aria-current={route==='/contact' ? 'page' : undefined}>Contact</a>
+        <a href={hrefFor('/')} aria-current={home ? 'page' : undefined}>Home</a>
+        <a href={hrefFor('/showroom')} aria-current={(showroom || listingForm) ? 'page' : undefined}>Showroom</a>
+        <a href={hrefFor('/about')} aria-current={route==='/about' ? 'page' : undefined}>About</a>
+        <a href={hrefFor('/contact')} aria-current={route==='/contact' ? 'page' : undefined}>Contact</a>
         <a href={staffLink} className="portal-link" aria-current={route.startsWith('/staff') ? 'page' : undefined}>Sign in</a>
       </nav>
     </div></header>
@@ -150,7 +139,7 @@ function App() {
       {home && <><Hero/><HomeIntro brand={brand}/></>}
       {showroom && <PageHero heading="Showroom" section="showroom"/>}
       {showroom && <section className="catalogue shell" id="browse" aria-label="Showroom vehicles">
-        <div className="section-heading"><h2>Browse vehicles</h2><div className="showroom-actions"><span>{mode === 'loading' ? 'Loading vehicles' : filtered.length+' '+(filtered.length===1 ? 'vehicle' : 'vehicles')}</span><a className="button outline" href={'#'+listingFormRoute}>Submit a vehicle <ArrowUpRight size={15}/></a></div></div>
+        <div className="section-heading"><h2>Browse vehicles</h2><div className="showroom-actions"><span>{mode === 'loading' ? 'Loading vehicles' : filtered.length+' '+(filtered.length===1 ? 'vehicle' : 'vehicles')}</span><a className="button outline" href={hrefFor(listingFormRoute)}>Submit a vehicle <ArrowUpRight size={15}/></a></div></div>
         {['preview','demo','offline'].includes(mode) && <p className="mode-note">{mode === 'preview' ? 'Showroom preview · Sample vehicles' : mode === 'offline' ? 'The showroom connection is unavailable. Please check again shortly.' : 'Demo showroom · Sample vehicles and test enquiries.'}</p>}
         <div className="filter-bar" aria-label="Showroom filters">
           {[
@@ -178,16 +167,17 @@ function App() {
 function ComingSoon(){return <p className="coming-soon">Coming soon</p>}
 
 function VehicleCard({vehicle}) {
+  const detail = hrefFor('/vehicle/'+vehicle.id)
   return <article className="vehicle-card">
-    <a className="vehicle-photo" href={'#/vehicle/'+vehicle.id} aria-label={'View '+vehicleName(vehicle)}>
+    <a className="vehicle-photo" href={detail} aria-label={'View '+vehicleName(vehicle)}>
       {vehicle.photos?.length ? <AutoGallery photos={vehicle.photos} label={vehicleName(vehicle)}/> : <CarFront size={68}/>}
       <span className={'availability '+vehicle.status}>{title(vehicle.status)}</span>
     </a>
     <div className="vehicle-body">
       <p className="vehicle-label">{vehicle.year} · {title(vehicle.condition)}</p>
-      <h3><a href={'#/vehicle/'+vehicle.id}>{vehicle.make} {vehicle.model}</a></h3>
+      <h3><a href={detail}>{vehicle.make} {vehicle.model}</a></h3>
       <div className="spec-line"><span><Gauge size={16}/>{distance(vehicle.mileage)}</span>{vehicle.transmission && <span><Settings2 size={16}/>{vehicle.transmission}</span>}</div>
-      <div className="vehicle-bottom"><strong>{pula(vehicle.price)}</strong><a className="round-link" href={'#/vehicle/'+vehicle.id} aria-label={'Details for '+vehicleName(vehicle)}><ArrowUpRight size={19}/></a></div>
+      <div className="vehicle-bottom"><strong>{pula(vehicle.price)}</strong><a className="round-link" href={detail} aria-label={'Details for '+vehicleName(vehicle)}><ArrowUpRight size={19}/></a></div>
     </div>
   </article>
 }

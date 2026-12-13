@@ -10,7 +10,7 @@ Install Node.js 24 or later, then run:
     npm run build
     npm run demo
 
-Open [the showroom](http://127.0.0.1:4173/) or [Sign in](http://127.0.0.1:4173/#/staff) from the site navigation. The demo uses its own local database and binds to localhost. Use fictional contacts only. It seeds three sample vehicles and four staff roles on first run.
+Open [the showroom](http://127.0.0.1:4173/) or [Sign in](http://127.0.0.1:4173/staff) from the site navigation. The demo uses its own local database and binds to localhost. Use fictional contacts only. It seeds three sample vehicles and four staff roles on first run.
 
 | Role | Demo address | Demo password | Responsibility |
 | --- | --- | --- | --- |
@@ -40,7 +40,7 @@ The app makes online database backups with photo files into BACKUP_DIR, keeping 
 
 A domain and provisioned mailboxes are required for branded mail. Configure MX, SPF, DKIM and DMARC using the selected provider's settings. Then set the SMTP environment variables for personalised outbound email and customer instalment reminders. Dashboard reminders work with the database alone. Email reminders attempt delivery when an unpaid instalment is within three days and the customer has an email address. Customer payment information stays in staff views and authorised PDF exports. Ownership handover includes the repo, server environment access, live database and media backup, domain/mail provider access, and production owner credentials delivered privately.
 
-The GitHub Pages workflow publishes a static showroom preview from main using VITE_STATIC_PREVIEW=1. Sign in is available in-site at /#/staff on the live Node.js app. The preview uses sample listings. Staff login and enquiry submissions require the hosted Node.js app. A temporary HTTPS demo can use separate sample data with DEMO_MODE=1 and a unique DEMO_ACCESS_SECRET. Set POLL_UPDATES=1 when the tunnel does not support server-sent events.
+The GitHub Pages workflow publishes a static showroom preview from main using VITE_STATIC_PREVIEW=1 at https://futurifydesigns.github.io/cardealershi-p/ with clean paths (no hash URLs). Sign in is available in-site at /staff on the live Node.js app. The preview uses sample listings. Staff login and enquiry submissions require the hosted Node.js app. A temporary HTTPS demo can use separate sample data with DEMO_MODE=1 and a unique DEMO_ACCESS_SECRET. Set POLL_UPDATES=1 when the tunnel does not support server-sent events.
 
 ## Verification
 

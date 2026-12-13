@@ -359,12 +359,13 @@ function save(req,res,id) {
 }
 
 app.use('/api',(req,res) => res.status(404).json({error:'Endpoint not found'}))
-app.get(['/admin','/admin/'],(req,res) => res.redirect(302,'/#/staff'))
-app.get('/',(req,res) => {
+app.get(['/admin','/admin/'],(req,res) => res.redirect(302,'/staff'))
+app.use(express.static(publicPath,{maxAge:demo ? 0 : '7d',immutable:!demo}))
+app.get(/^(?!\/api(?:\/|$)).*/,(req,res,next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next()
   if (!existsSync(join(publicPath,'index.html'))) return res.status(503).send('Build the frontend first with npm run build.')
   res.sendFile(join(publicPath,'index.html'))
 })
-app.use(express.static(publicPath,{maxAge:demo ? 0 : '7d',immutable:!demo}))
 app.use((error,req,res,next) => {
   if (res.headersSent) return next(error)
   const constraint = /constraint failed/i.test(error.message)

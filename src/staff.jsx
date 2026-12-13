@@ -1,6 +1,7 @@
 import React, {useEffect,useState} from 'react'
 import { ArrowLeft,ArrowRight,ArrowUpRight,Bell,CalendarClock,CarFront,ClipboardList,FileText,Gauge,LayoutDashboard,LogOut,Menu,Plus,Search,Settings,ShieldCheck,Users,Wallet } from 'lucide-react'
 import { api,backend,pula,title,watchUpdates } from './api'
+import { hrefFor, onRouteChange, staffSection } from './routes'
 import { HeroGallery } from './gallery'
 import { Brand,Notice } from './main'
 import { isSellerRequest,modules,roles } from './staff-fields'
@@ -8,12 +9,11 @@ import { DataTable,display,fieldLabel,RecordDialog } from './staff-record'
 import { Team,Reports,Audit,SettingsForm } from './staff-settings'
 
 const icons={vehicles:CarFront,leads:Users,customers:Users,interactions:ClipboardList,deals:FileText,payments:Wallet,instalments:CalendarClock,suppliers:Users,orders:ClipboardList,expenses:Wallet}
-const current = () => window.location.hash.split('/')[2] || 'overview'
 export default function Staff({brand}) {
   const [staff,setStaff]=useState(undefined)
   const [data,setData]=useState(null)
   const [reminders,setReminders]=useState([])
-  const [section,setSection]=useState(current)
+  const [section,setSection]=useState(staffSection)
   const [editor,setEditor]=useState(null)
   const [drawer,setDrawer]=useState(false)
   const [error,setError]=useState('')
@@ -31,9 +31,7 @@ export default function Staff({brand}) {
   }
   useEffect(()=>{
     api('/staff/me').then(setStaff).catch(error=>{setStaff(null);if(error.status!==401)setError(error.message)})
-    const change=()=>{setSection(current());setEditor(null);setDrawer(false);setSearch('');setError('')}
-    window.addEventListener('hashchange',change)
-    return ()=>window.removeEventListener('hashchange',change)
+    return onRouteChange(()=>{setSection(staffSection());setEditor(null);setDrawer(false);setSearch('');setError('')})
   },[])
   useEffect(()=>{
     if(!staff)return
@@ -70,7 +68,7 @@ export default function Staff({brand}) {
   if(staff===undefined)return <div className="waiting">Loading staff portal…</div>
   if(!staff)return <main className="login-page">
     <div className="login-visual"><HeroGallery section="staff" priority/><Brand brand={brand} light/><div><h1>Dealership<br/>staff portal</h1><p>Manage vehicles, leads, sales and payments.</p></div></div>
-    <div className="login-content"><a href="#/" className="back-link"><ArrowLeft size={17}/> Back to showroom</a><form onSubmit={signIn}><h2>Sign in</h2>
+    <div className="login-content"><a href={hrefFor('/')} className="back-link"><ArrowLeft size={17}/> Back to showroom</a><form onSubmit={signIn}><h2>Sign in</h2>
     <label>Email address<input type="email" name="email" autoComplete="username" maxLength="254" required/></label>
     <label htmlFor="staff-password">Password</label><div className="password-control"><input id="staff-password" type={showPassword?'text':'password'} name="password" autoComplete="current-password" maxLength="200" required/><button type="button" aria-label={showPassword?'Hide password':'Show password'} aria-pressed={showPassword} onClick={()=>setShowPassword(!showPassword)}>{showPassword?'Hide':'Show'}</button></div>
     <Notice error>{error}</Notice><button className="button dark" disabled={pending}>{pending?'Signing in…':'Sign in'} <ArrowRight size={17}/></button></form></div>
@@ -94,8 +92,8 @@ export default function Staff({brand}) {
   async function changed(message='Changes saved'){await refresh();setEditor(null);setToast(message)}
   return <div className="staff-app">
     <aside className={'staff-sidebar '+(drawer?'open':'')}><Brand brand={data.brand} light/><nav aria-label="Staff navigation">
-      {tabs.map(([key,label,Icon])=><a href={'#/staff/'+key} key={key} aria-current={active===key?'page':undefined}><Icon size={17}/><span>{label}</span>{key==='reminders'&&reminders.length>0&&<b>{reminders.length}</b>}</a>)}
-    </nav><a className="showroom-link" href="#/">Public showroom <ArrowUpRight size={15}/></a></aside>
+      {tabs.map(([key,label,Icon])=><a href={hrefFor('/staff/'+key)} key={key} aria-current={active===key?'page':undefined}><Icon size={17}/><span>{label}</span>{key==='reminders'&&reminders.length>0&&<b>{reminders.length}</b>}</a>)}
+    </nav><a className="showroom-link" href={hrefFor('/')}>Public showroom <ArrowUpRight size={15}/></a></aside>
     {drawer&&<button className="drawer-layer" aria-label="Close navigation" onClick={()=>setDrawer(false)}/>}
     <div className="staff-content"><header className="staff-header"><button className="icon-button staff-menu" aria-label="Open staff navigation" onClick={()=>setDrawer(true)}><Menu/></button>
       <span>Dealership workspace</span><div className="staff-identity"><span>{staff.name}<small>{roles[staff.role]}</small></span><button className="icon-button" aria-label="Sign out" onClick={logout}><LogOut size={19}/></button></div>
@@ -128,5 +126,5 @@ function Overview({data,reminders}){
   </div><section className="staff-panel"><h2>Upcoming follow-ups and instalments</h2><ReminderList items={reminders.slice(0,8)}/></section></>
 }
 function ReminderList({items}){
-  return <div className="staff-panel reminder-panel">{!items.length?<p className="empty-row">No reminders due within three days.</p>:items.map(item=><a key={item.entity+item.id} href={'#/staff/'+item.entity}><CalendarClock size={17}/><span>{item.label}</span><time>{item.date}</time><ArrowUpRight size={16}/></a>)}</div>
+  return <div className="staff-panel reminder-panel">{!items.length?<p className="empty-row">No reminders due within three days.</p>:items.map(item=><a key={item.entity+item.id} href={hrefFor('/staff/'+item.entity)}><CalendarClock size={17}/><span>{item.label}</span><time>{item.date}</time><ArrowUpRight size={16}/></a>)}</div>
 }

@@ -1,9 +1,10 @@
 import React from 'react'
 import { ArrowRight,ArrowUpRight,Clock3,Mail,MapPin,Phone } from 'lucide-react'
 import { asset } from './api'
+import { hrefFor } from './routes'
 import { HeroGallery } from './gallery'
 
-export const showroomLink = '#/showroom'
+export const showroomLink = hrefFor('/showroom')
 
 export function Hero(){
   return <section className="hero motor-hero" aria-label="Motorhouse showroom">
@@ -24,7 +25,7 @@ export function HomeIntro({brand}){
       <p>Browse available stock, arrange a viewing or test drive, and speak with the team about financing or trading in your current car.</p>
       <div className="home-intro-actions">
         <a className="button outline" href={showroomLink}>View the showroom <ArrowUpRight size={17}/></a>
-        <a className="text-button" href="#/contact">Contact the team <ArrowRight size={15}/></a>
+        <a className="text-button" href={hrefFor('/contact')}>Contact the team <ArrowRight size={15}/></a>
       </div>
     </div>
     <ul className="home-points" data-enter>
@@ -81,8 +82,8 @@ export function Footer({brand,staffLink,brandElement}){
   return <footer className="site-footer">
     <div className="shell footer-grid">
       <div className="footer-brand">{brandElement}<ContactDetails brand={brand}/></div>
-      <div className="footer-nav"><strong>Explore</strong><a href={showroomLink}>Showroom</a><a href="#/about">About us</a></div>
-      <div className="footer-nav"><strong>Get in touch</strong><a href="#/contact">Contact us <ArrowUpRight size={14}/></a>{staffLink&&<a href={staffLink}>Sign in <ArrowUpRight size={14}/></a>}</div>
+      <div className="footer-nav"><strong>Explore</strong><a href={showroomLink}>Showroom</a><a href={hrefFor('/about')}>About us</a></div>
+      <div className="footer-nav"><strong>Get in touch</strong><a href={hrefFor('/contact')}>Contact us <ArrowUpRight size={14}/></a>{staffLink&&<a href={staffLink}>Sign in <ArrowUpRight size={14}/></a>}</div>
     </div>
     <div className="shell footer-bottom"><span>© {new Date().getFullYear()} {brand.name}</span><a href="https://futurifydesigns.com">Futurify Designs <ArrowUpRight size={13}/></a></div>
   </footer>
