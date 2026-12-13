@@ -23,3 +23,5 @@ for (const [key,entry] of Object.entries(modules)) {
 }
 export const roles = {owner:'Owner / Administrator',manager:'Manager',accountant:'Accountant',sales:'Salesperson'}
 export const currency = new Set(['price','purchase_price','agreed','cost','amount','revenue','expenses','profit','remaining'])
+
+export const isSellerRequest = kind => ['valuation','consignment'].includes(kind)

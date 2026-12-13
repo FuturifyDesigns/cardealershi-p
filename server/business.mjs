@@ -1,5 +1,29 @@
 import { all, one, run, transaction, insert, update, audit, today } from './db.mjs'
-import { assert, visible } from './fields.mjs'
+import { assert, fields, isSellerRequest, validate, visible } from './fields.mjs'
+
+export function reviewSellerRequest(staff,id,decision,body) {
+  assert(staff.role === 'manager','Only the Manager can review seller requests',403)
+  return transaction(() => {
+    const lead = one('SELECT * FROM leads WHERE id=?',id)
+    assert(lead && isSellerRequest(lead.kind),'Seller request not found',404)
+    assert(!lead.vehicle_id && !['declined','closed'].includes(lead.status),'This request has already been resolved',409)
+    if (decision === 'decline') {
+      update('leads',id,{status:'declined'})
+      audit(staff,'decline seller request','leads',id)
+      return {id}
+    }
+    const vehicle = validate(fields.vehicles,{...body,status:'available'})
+    assert(vehicle.price > 0,'Enter a listing price above zero')
+    const approvedPhotos = JSON.parse(vehicle.photos)
+    const submittedPhotos = new Set(JSON.parse(lead.photos))
+    assert(approvedPhotos.length && approvedPhotos.every(photo=>submittedPhotos.has(photo)),'Select at least one photo from this submission')
+    const vehicleId = insert('vehicles',vehicle)
+    update('leads',id,{status:'approved',vehicle_id:vehicleId})
+    audit(staff,'approve seller request','leads',id,'Vehicle #'+vehicleId)
+    audit(staff,'publish seller listing','vehicles',vehicleId,'available')
+    return {id,vehicleId}
+  })
+}
 
 export function dealSummary(id) {
   const deal = one('SELECT * FROM deals WHERE id=?',id)
@@ -20,6 +44,14 @@ export function saveRecord(table, staff, id, changes) {
     const old = id ? visible(table,staff,id)[0] : null
     assert(!id || old,'Record not found',404)
     const next = {...old,...changes}
+    if (table === 'leads' && isSellerRequest(next.kind) && (!old || !isSellerRequest(old.kind))) {
+      assert(!next.vehicle_id && !['approved','declined'].includes(next.status),'Use the seller review workflow to publish or decline')
+    }
+    if (table === 'leads' && old && isSellerRequest(old.kind)) {
+      assert(next.kind === old.kind && next.vehicle_id === old.vehicle_id,'Use the seller review workflow to link a listing')
+      assert(next.status === old.status || !['approved','declined'].includes(next.status),'Use the seller review buttons to approve or decline')
+      assert(!['declined','closed'].includes(old.status) || next.status === old.status,'This seller request is closed')
+    }
     if (staff.role === 'sales') {
       if (['customers','leads'].includes(table)) changes.assigned_to = staff.id
       if (table === 'deals') {

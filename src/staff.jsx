@@ -1,9 +1,9 @@
 import React, {useEffect,useState} from 'react'
 import { ArrowLeft,ArrowRight,ArrowUpRight,Bell,CalendarClock,CarFront,ClipboardList,FileText,Gauge,LayoutDashboard,LogOut,Menu,Plus,Search,Settings,ShieldCheck,Users,Wallet } from 'lucide-react'
-import { api,backend,pula,title } from './api'
+import { api,backend,pula,title,watchUpdates } from './api'
 import { HeroGallery } from './gallery'
 import { Brand,Notice } from './main'
-import { modules,roles } from './staff-fields'
+import { isSellerRequest,modules,roles } from './staff-fields'
 import { DataTable,display,fieldLabel,RecordDialog } from './staff-record'
 import { Team,Reports,Audit,SettingsForm } from './staff-settings'
 
@@ -42,8 +42,9 @@ export default function Staff({brand}) {
     const stream=staff.pollUpdates ? null : new EventSource(backend+'/api/events')
     stream?.addEventListener('change',sync)
     stream?.addEventListener('catalogue',sync)
-    const timer=setInterval(sync,staff.pollUpdates ? 3000 : 30000)
-    return ()=>{stream?.close();clearInterval(timer)}
+    const stopWatching=staff.pollUpdates ? watchUpdates('/staff/updates',sync,handle) : null
+    const timer=setInterval(sync,30000)
+    return ()=>{stream?.close();stopWatching?.();clearInterval(timer)}
   },[staff])
   useEffect(()=>{
     if(!toast)return
@@ -74,13 +75,17 @@ export default function Staff({brand}) {
   const tabs=[
     ['overview','Overview',LayoutDashboard],
     ...Object.entries(modules).filter(([key])=>data[key]).map(([key,item])=>[key,item.label,icons[key]]),
+    ...(staff.role==='manager'?[['seller-requests','Sell-car requests',CarFront]]:[]),
     ['reminders','Reminders',Bell],
     ...(['owner','manager','accountant'].includes(staff.role)?[['reports','Reports',Gauge]]:[]),
     ...(['owner','manager'].includes(staff.role)?[['audit','Audit trail',ShieldCheck]]:[]),
     ...(staff.role==='manager'?[['team','Staff accounts',Users]]:[]),['settings','Settings',Settings],
   ]
   const [active,label]=tabs.find(([key])=>key===section)||tabs[0]
-  const info=modules[active]
+  const sellerQueue=active==='seller-requests'
+  const table=sellerQueue?'leads':active
+  const info=modules[table]
+  const rows=data[table]?.filter(item=>sellerQueue ? isSellerRequest(item.kind) : table!=='leads' || staff.role!=='manager' || !isSellerRequest(item.kind))
   const open=(section,record)=>setEditor({section,record})
   async function changed(message='Changes saved'){await refresh();setEditor(null);setToast(message)}
   return <div className="staff-app">
@@ -91,7 +96,7 @@ export default function Staff({brand}) {
     <div className="staff-content"><header className="staff-header"><button className="icon-button staff-menu" aria-label="Open staff navigation" onClick={()=>setDrawer(true)}><Menu/></button>
       <span>Dealership workspace</span><div className="staff-identity"><span>{staff.name}<small>{roles[staff.role]}</small></span><button className="icon-button" aria-label="Sign out" onClick={logout}><LogOut size={19}/></button></div>
     </header><main className="staff-main"><div className="staff-title"><div><h1>{label}</h1>{active==='overview'&&<p>Welcome, {staff.name}.</p>}</div>
-      {info?.write.includes(staff.role)&&<button className="button dark" onClick={()=>open(active,null)}><Plus size={17}/> Add {info.noun}</button>}
+      {!sellerQueue&&info?.write.includes(staff.role)&&<button className="button dark" onClick={()=>open(table,null)}><Plus size={17}/> Add {info.noun}</button>}
     </div><Notice error>{error}</Notice><Notice>{toast}</Notice>
     {active==='overview'&&<Overview data={data} reminders={reminders}/>}
     {active==='reminders'&&<ReminderList items={reminders}/>}
@@ -101,8 +106,8 @@ export default function Staff({brand}) {
     {active==='settings'&&<SettingsForm staff={staff} data={data} refresh={refresh}/>}
     {info&&<div className="staff-panel">
       <label className="table-search"><Search size={17}/><input aria-label={'Search '+label.toLowerCase()} placeholder={'Search '+label.toLowerCase()} value={search} onChange={event=>setSearch(event.target.value)}/></label>
-      <DataTable columns={info.columns.map(key=>[key,fieldLabel(key)])} rows={data[active].filter(item=>info.columns.some(key=>String(display(data,info,item,key)).toLowerCase().includes(search.toLowerCase())))}
-        render={(item,key)=>display(data,info,item,key)} action={item=><button className="text-button" onClick={()=>open(active,item)}>Open <ArrowUpRight size={14}/></button>}/>
+      <DataTable columns={info.columns.map(key=>[key,fieldLabel(key)])} rows={rows.filter(item=>info.columns.some(key=>String(display(data,info,item,key)).toLowerCase().includes(search.toLowerCase())))}
+        render={(item,key)=>display(data,info,item,key)} action={item=><button className="text-button" onClick={()=>open(table,item)}>Open <ArrowUpRight size={14}/></button>}/>
     </div>}
     </main></div>
     {editor&&<RecordDialog key={editor.section+':'+(editor.record?.id||'new')} {...editor} staff={staff} data={data} open={open} close={()=>setEditor(null)} changed={changed}/>}

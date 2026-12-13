@@ -27,8 +27,8 @@ export function About({brand}){
   return <>
     <PageHero heading="About us" section="about"/>
     <section className="shell editorial" aria-label="About Motorhouse">
-      <div><h2>A place to start your next drive.</h2><p>{brand.name} is a vehicle showroom based in {brand.location}. Browse the collection, ask about a vehicle or arrange a viewing.</p><p>Have a car of your own to sell? Share its details and photos for a valuation or ask about consignment.</p><a href={showroomLink} className="button outline">Explore the showroom <ArrowUpRight size={17}/></a></div>
-      <img src={asset('/cars/hero.jpg')} alt="Silver SUV parked against a wooded hillside" loading="lazy"/>
+      <div><h2>A place to start your next drive.</h2><p>{brand.name} is a vehicle showroom based in {brand.location}. Browse the collection, ask about a vehicle or arrange a viewing.</p><a href={showroomLink} className="button outline">Explore the showroom <ArrowUpRight size={17}/></a></div>
+      <img src={asset('/cars/hero.jpg')} alt="Silver SUV parked against a wooded hillside"/>
     </section>
   </>
 }
@@ -43,7 +43,7 @@ export function Footer({brand,staffLink,brandElement}){
   return <footer className="site-footer">
     <div className="shell footer-grid">
       <div className="footer-brand">{brandElement}<ContactDetails brand={brand}/></div>
-      <div className="footer-nav"><strong>Explore</strong><a href={showroomLink}>Showroom</a><a href="#/sell">Sell your car</a><a href="#/about">About us</a></div>
+      <div className="footer-nav"><strong>Explore</strong><a href={showroomLink}>Showroom</a><a href="#/about">About us</a></div>
       <div className="footer-nav"><strong>Get in touch</strong><a href="#/contact">Contact us <ArrowUpRight size={14}/></a>{staffLink&&<a href={staffLink}>Staff sign in <ArrowUpRight size={14}/></a>}</div>
     </div>
     <div className="shell footer-bottom"><span>© {new Date().getFullYear()} {brand.name}</span><a href="https://futurifydesigns.com">Futurify Designs <ArrowUpRight size={13}/></a></div>

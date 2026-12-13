@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowRight, ArrowUpRight, Calendar, CarFront, CircleCheck, Fuel, Gauge, MapPin, Menu, Settings2, X } from 'lucide-react'
 import gsap from 'gsap'
-import { api, asset, backend, distance, pula, title, vehicleName } from './api'
+import { api, asset, backend, distance, pula, title, vehicleName, watchUpdates } from './api'
 import { publicSettings, sampleVehicles } from './sample'
 import { About, ContactDetails, Footer, Hero, PageHero, showroomLink } from './showroom'
 import './style.css'
@@ -13,7 +13,13 @@ import './refinements.css'
 const Staff = lazy(() => import('./staff'))
 const staticPreview = import.meta.env.VITE_STATIC_PREVIEW === '1' || window.location.hostname.endsWith('.github.io')
 const sampleCatalogue = sampleVehicles.map(item => ({...item,price:item.price*100}))
-const currentRoute = () => window.location.hash.slice(1) || (window.location.pathname.replace(/\/$/,'').endsWith('/admin') ? '/staff' : '/')
+const currentRoute = () => {
+  const hash = window.location.hash.slice(1)
+  if (hash === '/sell') return '/showroom/list-your-car'
+  if (hash === 'browse') return '/showroom'
+  return hash || (window.location.pathname.replace(/\/$/,'').endsWith('/admin') ? '/staff' : '/')
+}
+const listingFormRoute = '/showroom/list-your-car'
 const staffLink = staticPreview ? '#/staff' : '/admin'
 const today = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Gaborone',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
 const initialFilters = {make:'',model:'',year:'',price:'',mileage:'',condition:''}
@@ -53,6 +59,7 @@ function App() {
     let active = true
     let events
     let timer
+    let stopWatching
     async function refresh() {
       try {
         const data = await api('/catalogue')
@@ -67,10 +74,10 @@ function App() {
       if (!pollUpdates) {
         events = new EventSource(backend+'/api/events')
         events.addEventListener('catalogue',refresh)
-      }
-      timer = setInterval(refresh,pollUpdates ? 3000 : 30000)
+      } else stopWatching = watchUpdates('/updates',refresh)
+      timer = setInterval(refresh,30000)
     })
-    return () => { active = false; events?.close(); clearInterval(timer) }
+    return () => { active = false; events?.close(); stopWatching?.(); clearInterval(timer) }
   },[])
   useEffect(() => {
     const change = () => {
@@ -78,13 +85,18 @@ function App() {
       setRoute(next)
       setMenu(false)
       setForm(null)
-      if (next === 'browse') requestAnimationFrame(() => document.getElementById('browse')?.scrollIntoView())
-      else window.scrollTo(0,0)
+      if(next!==listingFormRoute)window.scrollTo(0,0)
     }
     window.addEventListener('hashchange',change)
-    if (currentRoute() === 'browse') requestAnimationFrame(() => document.getElementById('browse')?.scrollIntoView())
     return () => window.removeEventListener('hashchange',change)
   },[])
+  useEffect(() => {
+    if(route===listingFormRoute && mode!=='loading'){
+      const target=document.getElementById('list-your-car')
+      target?.focus({preventScroll:true})
+      target?.scrollIntoView()
+    }
+  },[route,mode])
   useEffect(() => {
     if (!main.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const mobile = window.matchMedia('(pointer:coarse)').matches
@@ -100,9 +112,10 @@ function App() {
 
   const records = mode === 'preview' ? sampleCatalogue : vehicles
   const activeRecord = records.find(item => '/vehicle/'+item.id === route)
-  const home = route === '/' || route === 'browse'
-  const showroom = route === '/showroom'
-  const publicPage = home || showroom || ['/about','/contact','/sell'].includes(route)
+  const home = route === '/'
+  const listingForm = route === listingFormRoute
+  const showroom = route === '/showroom' || listingForm
+  const publicPage = home || showroom || ['/about','/contact'].includes(route)
   const makeOptions = [...new Set(records.map(item => item.make))].sort()
   const modelOptions = [...new Set(records.filter(item => !filters.make || filters.make === item.make).map(item => item.model))].sort()
   const yearOptions = [...new Set(records.map(item => item.year))].sort((a,b)=>b-a)
@@ -122,7 +135,6 @@ function App() {
       <nav aria-label="Main navigation" className={menu ? 'open' : ''}>
         <a href="#/" aria-current={home ? 'page' : undefined}>Home</a>
         <a href="#/showroom" aria-current={showroom ? 'page' : undefined}>Showroom</a>
-        <a href="#/sell" aria-current={route==='/sell' ? 'page' : undefined}>Sell your car</a>
         <a href="#/about" aria-current={route==='/about' ? 'page' : undefined}>About</a>
         <a href="#/contact" aria-current={route==='/contact' ? 'page' : undefined}>Contact</a>
         {!staticPreview && <a href={staffLink} className="portal-link">Staff sign in <ArrowUpRight size={15}/></a>}
@@ -131,9 +143,9 @@ function App() {
     <main id="main-content" tabIndex={-1} ref={main}>
       {home && <Hero/>}
       {showroom && <PageHero heading="Showroom" section="showroom"/>}
-      {(home || showroom) && <>
+      {showroom && <>
         <section className="catalogue shell" id="browse" aria-label="Showroom vehicles">
-          <div className="section-heading"><h2>{home ? 'Showroom' : 'Browse vehicles'}</h2><span>{mode === 'loading' ? 'Loading inventory…' : filtered.length+' '+(filtered.length===1 ? 'vehicle' : 'vehicles')}</span></div>
+          <div className="section-heading"><h2>Browse vehicles</h2><div className="showroom-actions"><span>{mode === 'loading' ? 'Loading vehicles' : filtered.length+' '+(filtered.length===1 ? 'vehicle' : 'vehicles')}</span>{!listingForm&&<a className="button outline" href={'#'+listingFormRoute}>List your car <ArrowUpRight size={15}/></a>}</div></div>
           {['preview','demo','offline'].includes(mode) && <p className="mode-note">{mode === 'preview' ? 'Showroom preview · Sample vehicles' : mode === 'offline' ? 'The showroom connection is unavailable. Please check again shortly.' : 'Demo showroom · Sample vehicles and test enquiries.'}</p>}
           <div className="filter-bar" aria-label="Showroom filters">
             {[
@@ -147,11 +159,10 @@ function App() {
           <div className="cards">{filtered.map(item=><VehicleCard key={item.id} vehicle={item}/>)}</div>
           {mode !== 'loading' && !filtered.length && <div className="empty">{Object.values(filters).some(Boolean) ? 'No vehicles match these filters.' : 'Coming soon'} {Object.values(filters).some(Boolean) && <button className="text-button" onClick={()=>setFilters(initialFilters)}>Clear filters</button>}</div>}
         </section>
-        <section className="sell-band"><div className="shell"><div><h2>Have a car to sell?</h2><p>Send us a few details and photos for a valuation or consignment review.</p></div><a className="button accent" href="#/sell">Submit your vehicle <ArrowRight size={17}/></a></div></section>
       </>}
       {activeRecord && <VehicleDetail key={activeRecord.id} vehicle={activeRecord} mode={mode} onRequest={kind=>openForm(kind,activeRecord)}/>}
       {route === '/about' && <About brand={brand}/>}
-      {route === '/sell' && <><PageHero heading="Sell your car" section="sell"/><section className="shell sell-page"><div className="sell-copy"><h2>Valuations and consignment</h2><p>Tell us about your car and add photos.</p></div><RequestForm kind="valuation" mode={mode} inline/></section></>}
+      {listingForm && <section className="shell listing-form" id="list-your-car" tabIndex={-1} aria-label="List your car"><div><h2>List your car</h2><a className="back-link" href={showroomLink}>Back to vehicles</a></div><RequestForm kind="valuation" mode={mode} inline/></section>}
       {route === '/contact' && <><PageHero heading="Contact us" section="contact"/><section className="shell sell-page contact-page"><div><h2>Get in touch</h2><ContactDetails brand={brand}/></div><RequestForm kind="contact" mode={mode} inline/></section></>}
       {staticPreview && route.startsWith('/staff') ? <section className="shell empty"><h1>Staff sign in</h1><ComingSoon/><a href={showroomLink}>Browse showroom <ArrowRight size={16}/></a></section> : !publicPage && !activeRecord && <div className="shell empty"><h1>{mode === 'loading' ? 'Loading vehicle' : 'Listing unavailable'}</h1><a href={showroomLink}>Back to showroom <ArrowRight size={16}/></a></div>}
     </main>
@@ -228,7 +239,7 @@ function RequestForm({kind,record,mode,inline=false}) {
   if (mode === 'preview') return <ComingSoon/>
   if (result) return <div className="request-form"><CircleCheck size={38}/><h2>Request received</h2><p>Reference #{result.id}</p></div>
   return <form className="request-form" onSubmit={submit}>
-    <h2>{requestTitles[kind]}</h2>
+    {!(inline&&kind==='valuation')&&<h2>{requestTitles[kind]}</h2>}
     {record && <p>{vehicleName(record)}</p>}
     {kind==='valuation' && inline && <label>What would you like?<select name="kind"><option value="valuation">Get a valuation</option><option value="consignment">Ask about consignment</option></select></label>}
     <label>Full name<input name="name" autoComplete="name" required maxLength="140"/></label>

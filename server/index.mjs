@@ -6,8 +6,8 @@ import { mkdirSync, writeFileSync, existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { once } from 'node:events'
 import { all, one, run, insert, update, transaction, audit, digest, random, hashPassword, verifyPassword, settings, today, demo, uploads, saveBackup } from './db.mjs'
-import { assert, validate, fields, email, date, choice, catalog, visible, permissions } from './fields.mjs'
-import { dealSummary, saveRecord, removeInstalment, report } from './business.mjs'
+import { assert, validate, fields, email, date, choice, isSellerRequest, catalog, visible, permissions } from './fields.mjs'
+import { dealSummary, saveRecord, removeInstalment, report, reviewSellerRequest } from './business.mjs'
 import { sendPdf, sendDocument, sendWorkbook, money } from './documents.mjs'
 import { refreshReminders, sendEmail, smtpReady } from './reminders.mjs'
 
@@ -17,6 +17,7 @@ const secure = process.env.COOKIE_SECURE === '1' || process.env.NODE_ENV === 'pr
 const cookie = {httpOnly:true,sameSite:'strict',secure,path:'/api'}
 const publicPath = resolve('dist')
 const subscribers = new Map()
+const updates = {catalogue:{revision:random(),waiters:new Set()},staff:{revision:random(),waiters:new Set()}}
 const dummyPassword = hashPassword(random())
 const limiter = (limit,windowMs) => rateLimit({limit,windowMs,standardHeaders:'draft-8',legacyHeaders:false,message:{error:'Too many requests. Please try again later.'}})
 const upload = multer({storage:multer.memoryStorage(),limits:{files:8,fileSize:5*1024*1024,fields:16,fieldSize:5000}})
@@ -39,7 +40,27 @@ app.use('/api',(req,res,next) => {
 })
 
 function event(name) {
+  for (const channel of name === 'catalogue' ? [updates.catalogue,updates.staff] : [updates.staff]) {
+    channel.revision = random()
+    for (const notify of channel.waiters) notify()
+  }
   for (const [response,authenticated] of subscribers) if (name === 'catalogue' || authenticated) response.write('event: '+name+'\ndata: {}\n\n')
+}
+
+function waitForUpdate(channel,req,res) {
+  if (req.query.since !== channel.revision) return res.json({revision:channel.revision})
+  if (channel.waiters.size >= 150) return res.status(503).json({error:'Update service is busy'})
+  function finish() {
+    release()
+    res.json({revision:channel.revision})
+  }
+  function release() {
+    clearTimeout(timer)
+    channel.waiters.delete(finish)
+  }
+  const timer = setTimeout(finish,20000)
+  channel.waiters.add(finish)
+  res.on('close',release)
 }
 
 function findSession(req) {
@@ -85,6 +106,7 @@ const pollUpdates = process.env.POLL_UPDATES === '1'
 
 app.get('/api/health',(req,res) => res.json({status:'ok',demo}))
 app.get('/api/catalogue',(req,res) => res.json({vehicles:catalog(),brand:publicBrand(),demo,pollUpdates}))
+app.get('/api/updates',(req,res) => waitForUpdate(updates.catalogue,req,res))
 app.get('/api/events',(req,res) => {
   if (subscribers.size >= 150) return res.sendStatus(503)
   res.set({'Content-Type':'text/event-stream','Cache-Control':'no-cache, no-transform','X-Accel-Buffering':'no'})
@@ -114,9 +136,9 @@ app.get('/api/media/:filename',(req,res) => {
 app.post('/api/requests',limiter(12,60*60*1000),upload.array('files',8),(req,res) => {
   const input = req.body ?? {}
   assert(!input.website,'Invalid request')
-  const values = validate(fields.leads,{...input,photos:[],customer_id:null,assigned_to:null,status:'new',follow_up:null})
+  const sell = isSellerRequest(input.kind)
+  const values = validate(fields.leads,{...input,...(sell ? {vehicle_id:null} : {}),photos:[],customer_id:null,assigned_to:null,status:'new',follow_up:null})
   assert(values.email || values.phone,'Provide an email address or telephone number')
-  const sell = ['valuation','consignment'].includes(values.kind)
   if (sell) assert(values.car_details && req.files?.length,'Enter vehicle details and upload at least one photo')
   else if (values.kind === 'contact') assert(values.message,'Enter a message')
   else assert(values.vehicle_id && catalog(values.vehicle_id).length,'Vehicle is no longer listed',409)
@@ -145,6 +167,7 @@ app.post('/api/login',limiter(12,15*60*1000),(req,res) => {
 })
 
 app.use('/api/staff',loginRequired)
+app.get('/api/staff/updates',(req,res) => waitForUpdate(updates.staff,req,res))
 app.get('/api/staff/me',(req,res) => res.json({...req.staff,pollUpdates}))
 app.post('/api/staff/logout',(req,res) => {
   run('DELETE FROM sessions WHERE token=?',req.session)
@@ -228,6 +251,14 @@ app.get('/api/staff/reminders',async (req,res) => {
   }
   res.json(reminders.sort((a,b)=>a.date.localeCompare(b.date)))
 })
+app.post('/api/staff/seller-requests/:id/review',allow('manager'),(req,res) => {
+  const decision = choice('publish','decline')(req.body?.decision)
+  const result = reviewSellerRequest(req.staff,idOf(req),decision,req.body?.vehicle)
+  if (result.vehicleId) event('catalogue')
+  event('change')
+  res.status(result.vehicleId ? 201 : 200).json(result)
+})
+
 app.post('/api/staff/convert-lead/:id',allow('owner','manager','sales'),(req,res) => {
   const id = idOf(req)
   const lead = visible('leads',req.staff,id)[0]
@@ -338,5 +369,6 @@ if (!demo || process.env.DEMO_BACKUPS === '1') {
 for (const signal of ['SIGINT','SIGTERM']) process.once(signal,() => {
   clearInterval(remindersTimer)
   for (const subscriber of subscribers.keys()) subscriber.end()
+  for (const channel of Object.values(updates)) for (const notify of channel.waiters) notify()
   server.close()
 })

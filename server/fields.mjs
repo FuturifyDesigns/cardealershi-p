@@ -14,6 +14,7 @@ const integer = (min, max) => value => {
   assert(numeric && Number.isSafeInteger(Number(value)) && Number(value) >= min && Number(value) <= max,'Enter a whole number from '+min+' to '+max)
   return Number(value)
 }
+export const isSellerRequest = kind => ['valuation','consignment'].includes(kind)
 export const cash = (min = 0) => value => {
   assert(/^\d{1,9}(\.\d{1,2})?$/.test(String(value)), 'Enter a valid amount in pula')
   const [whole, fraction = ''] = String(value).split('.')

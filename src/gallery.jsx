@@ -5,7 +5,6 @@ const heroImages={
   home:['/editorial/home-road.jpg','/editorial/home-night.jpg'],
   showroom:['/editorial/showroom-floor.jpg','/editorial/showroom-collection.jpg'],
   about:['/editorial/about-workshop.jpg','/editorial/about-detail.jpg'],
-  sell:['/editorial/sell-keys.jpg','/editorial/sell-interior.jpg'],
   contact:['/editorial/contact-arrival.jpg','/editorial/contact-city.jpg'],
   staff:['/editorial/staff-garage.jpg','/editorial/staff-drive.jpg'],
 }
@@ -38,7 +37,7 @@ export function AutoGallery({photos,label,priority=false,interval=5500}){
     }
   },[onscreen,photos.length,interval])
   return <div ref={frame} className="auto-gallery" role={label?'img':undefined} aria-label={label} aria-hidden={label?undefined:true}>
-    {photos.map((photo,i)=><img key={photo+i} className={i===index%photos.length?'gallery-current':''} src={asset(photo)} alt="" loading={(priority&&i===0)||i===index&&onscreen?'eager':'lazy'} fetchPriority={priority&&i===0?'high':'auto'}/>)}
+    {photos.map((photo,i)=><img key={photo+i} className={i===index%photos.length?'gallery-current':''} src={asset(photo)} alt="" loading="eager" fetchPriority={priority&&i===0?'high':'auto'}/>)}
   </div>
 }
 

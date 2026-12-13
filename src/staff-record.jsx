@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react'
 import { Download,X } from 'lucide-react'
 import { api,asset,backend,pula,title,vehicleName } from './api'
 import { Notice } from './main'
-import { modules,currency } from './staff-fields'
+import { isSellerRequest,modules,currency } from './staff-fields'
 
 export const find=(data,table,id)=>data[table]?.find(item=>item.id===Number(id))
 export function relatedLabel(data,table,item){
@@ -34,6 +34,9 @@ function Document({type,id,children}){
 export function RecordDialog({section,record,staff,data,close,changed,open}){
   const info=modules[section]
   const dialog=useRef(null)
+  const sellerLead=section==='leads' && isSellerRequest(record?.kind)
+  const publishDraft=section==='vehicles' && record?.sellerRequest
+  const pendingSellerReview=sellerLead && !record.vehicle_id && !['declined','closed'].includes(record.status)
   const readonly=!info.write.includes(staff.role)||Boolean(record?.id&&(['payments','interactions'].includes(section)||section==='deals'&&['sold','cancelled'].includes(record.stage)))
   const [error,setError]=useState('')
   const [busy,setBusy]=useState(false)
@@ -43,7 +46,7 @@ export function RecordDialog({section,record,staff,data,close,changed,open}){
   const [paths,setPaths]=useState(record?.photos||[])
   const [files,setFiles]=useState([])
   const [form,setForm]=useState(()=>Object.fromEntries(Object.entries(info.fields)
-    .filter(([key])=>!(staff.role==='sales'&&['salesperson_id','assigned_to'].includes(key)))
+    .filter(([key])=>!(publishDraft && key==='status') && !(staff.role==='sales'&&['salesperson_id','assigned_to'].includes(key)))
     .map(([key,field])=>{
       const initial=record?.[key]??(field.options?.[0]||'')
       return [key,field.type==='money'&&initial!==''?initial/100:field.type==='photos'?[]:initial]
@@ -67,8 +70,23 @@ export function RecordDialog({section,record,staff,data,close,changed,open}){
         }
       }
       if(section==='leads'&&!record?.id)body.photos=[]
-      await api('/staff/records/'+section+(record?.id?'/'+record.id:''),{method:record?.id?'PATCH':'POST',body})
-      await changed()
+      if(publishDraft){
+        if(!paths.length){setError('Select at least one submitted photo.');return}
+        await api('/staff/seller-requests/'+publishDraft+'/review',{method:'POST',body:{decision:'publish',vehicle:body}})
+        await changed('Seller request approved and vehicle published')
+      }else{
+        await api('/staff/records/'+section+(record?.id?'/'+record.id:''),{method:record?.id?'PATCH':'POST',body})
+        await changed()
+      }
+    }catch(error){setError(error.message)}
+    finally{setBusy(false)}
+  }
+  async function declineSellerRequest(){
+    if(!window.confirm('Decline this seller request?'))return
+    setError('');setBusy(true)
+    try{
+      await api('/staff/seller-requests/'+record.id+'/review',{method:'POST',body:{decision:'decline'}})
+      await changed('Seller request declined')
     }catch(error){setError(error.message)}
     finally{setBusy(false)}
   }
@@ -95,24 +113,32 @@ export function RecordDialog({section,record,staff,data,close,changed,open}){
   const customerDeals=record?.id&&data.deals?.filter(item=>item.customer_id===record.id)
   return <dialog className="record-dialog" ref={dialog} aria-label={info.noun} onCancel={event=>{event.preventDefault();close()}}><div className="dialog-inner">
     <button className="icon-button close-dialog" aria-label="Close record" onClick={close}><X/></button>
-    <h2>{record?.id?title(info.noun)+' #'+record.id:'Add '+info.noun}</h2>
+    <h2>{publishDraft?'Approve and publish vehicle':record?.id?title(info.noun)+' #'+record.id:'Add '+info.noun}</h2>
     <Notice error>{error}</Notice><Notice>{message}</Notice>
+    {publishDraft&&<div className="notice"><strong>Submitted details</strong><p className="preserve">{record.car_details}</p><span>Only the listing fields and selected photos will appear in the showroom.</span></div>}
+    {sellerLead&&<section className="record-actions" aria-label="Seller request review">
+      {record.vehicle_id&&<button type="button" className="button outline" onClick={()=>open('vehicles',find(data,'vehicles',record.vehicle_id))}>Open showroom listing</button>}
+      {pendingSellerReview&&staff.role==='manager'&&<>
+        <button type="button" className="button dark" onClick={()=>open('vehicles',{sellerRequest:record.id,photos:record.photos,car_details:record.car_details})}>Prepare showroom listing</button>
+        <button type="button" className="button outline" onClick={declineSellerRequest} disabled={busy}>Decline request</button>
+      </>}
+    </section>}
     <form className="record-form" onSubmit={save}>
       <div className="record-fields">{Object.entries(info.fields).filter(([key])=>Object.hasOwn(form,key)).map(([key,field])=>{
-        const limits = key==='year' ? {min:1900,max:new Date().getFullYear()+1} : key==='mileage' ? {min:0,max:3000000} : field.type==='money' ? {min:['payments','instalments','expenses','deals'].includes(section) ? .01 : 0,max:999999999.99} : {}
-        const common={id:'field-'+key,name:key,required:field.required,disabled:readonly,value:form[key],onChange:event=>setForm({...form,[key]:event.target.value})}
-        const values=field.table?(data[field.table]||[]).map(item=>[item.id,relatedLabel(data,field.table,item)]):field.options?.map(item=>[item,title(item)])
+        const limits = key==='year' ? {min:1900,max:new Date().getFullYear()+1} : key==='mileage' ? {min:0,max:3000000} : field.type==='money' ? {min:(['payments','instalments','expenses','deals'].includes(section) || publishDraft&&key==='price') ? .01 : 0,max:999999999.99} : {}
+        const common={id:'field-'+key,name:key,required:field.required,disabled:readonly || (sellerLead && (['kind','vehicle_id'].includes(key) || key==='status'&&['closed','declined'].includes(record.status))),value:form[key],onChange:event=>setForm({...form,[key]:event.target.value})}
+        const values=field.table?(data[field.table]||[]).map(item=>[item.id,relatedLabel(data,field.table,item)]):field.options?.filter(item=>!sellerLead || key!=='status' || item===record.status || !['approved','declined'].includes(item)).map(item=>[item,title(item)])
         if(values&&common.value&&!values.some(([id])=>String(id)===String(common.value)))values.push([common.value,title(common.value)])
         return <label key={key} className={['textarea','photos'].includes(field.type)?'wide':''}>{fieldLabel(key)}
           {field.type==='textarea'?<textarea {...common} rows="3"/>:field.type==='photos'?<>
             <Photos paths={paths} remove={readonly?null:index=>setPaths(paths.filter((_,i)=>i!==index))}/>
-            {!readonly&&<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={event=>setFiles([...event.target.files])}/>}
+            {!readonly&&!publishDraft&&<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={event=>setFiles([...event.target.files])}/>}
           </>:values?<select {...common}><option value="">Select {fieldLabel(key).toLowerCase()}</option>{values.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>:
           <input {...common} type={field.type==='money'?'number':field.type} {...limits} maxLength={key==='vin'?24:field.type==='email'?254:undefined} step={field.type==='money'?'.01':undefined}/>}
         </label>
       })}</div>
       {section==='leads'&&<Photos paths={paths}/>}
-      {!readonly&&<div className="record-actions"><button className="button dark" disabled={busy}>{busy?'Saving…':'Save record'}</button>
+      {!readonly&&<div className="record-actions"><button className="button dark" disabled={busy}>{busy?'Saving…':publishDraft?'Approve & publish':'Save record'}</button>
         {section==='instalments'&&record?.id&&<button type="button" className="button outline" onClick={remove}>Remove instalment</button>}</div>}
     </form>
     {record?.id&&<div className="record-extras">

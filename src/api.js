@@ -18,3 +18,31 @@ export const distance = value => new Intl.NumberFormat('en-BW').format(value)+' 
 export const title = label => String(label || '').replace(/(^|[-_ ])([a-z])/g,(_,separator,char) => (separator ? ' ' : '')+char.toUpperCase())
 export const asset = path => path?.startsWith('/api/') ? backend+path : import.meta.env.BASE_URL+(path || '/cars/hero.jpg').replace(/^\//,'')
 export const vehicleName = record => record ? [record.year,record.make,record.model].join(' ') : ''
+
+export function watchUpdates(path,refresh,unauthorized){
+  const controller=new AbortController()
+  const {signal}=controller
+  let retry
+  async function watch(){
+    let revision=''
+    while(!signal.aborted){
+      try{
+        const next=await api(path+'?since='+revision,{signal})
+        if(next.revision!==revision){
+          revision=next.revision
+          await refresh()
+        }
+      }catch(error){
+        if(signal.aborted)return
+        if(error.status===401&&unauthorized){unauthorized(error);return}
+        await new Promise(resolve=>{
+          function resume(){signal.removeEventListener('abort',resume);resolve()}
+          retry=setTimeout(resume,2000)
+          signal.addEventListener('abort',resume,{once:true})
+        })
+      }
+    }
+  }
+  watch()
+  return ()=>{controller.abort();clearTimeout(retry)}
+}
