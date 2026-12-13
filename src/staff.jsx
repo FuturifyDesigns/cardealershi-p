@@ -1,6 +1,7 @@
 import React, {useEffect,useState} from 'react'
 import { ArrowLeft,ArrowRight,ArrowUpRight,Bell,CalendarClock,CarFront,ClipboardList,FileText,Gauge,LayoutDashboard,LogOut,Menu,Plus,Search,Settings,ShieldCheck,Users,Wallet } from 'lucide-react'
-import { api,asset,backend,pula,title } from './api'
+import { api,backend,pula,title } from './api'
+import { HeroGallery } from './gallery'
 import { Brand,Notice } from './main'
 import { modules,roles } from './staff-fields'
 import { DataTable,display,fieldLabel,RecordDialog } from './staff-record'
@@ -19,6 +20,7 @@ export default function Staff({brand}) {
   const [toast,setToast]=useState('')
   const [search,setSearch]=useState('')
   const [pending,setPending]=useState(false)
+  const [showPassword,setShowPassword]=useState(false)
   function handle(error) {
     if(error.status===401){setStaff(null);setData(null);setEditor(null)}
     setError(error.message)
@@ -62,10 +64,10 @@ export default function Staff({brand}) {
   }
   if(staff===undefined)return <div className="waiting">Loading staff portal…</div>
   if(!staff)return <main className="login-page">
-    <div className="login-visual" style={{backgroundImage:'linear-gradient(80deg,#111a15dd,#111a1530),url('+asset('/cars/hero.jpg')+')'}}><Brand brand={brand} light/><div><h1>Dealership<br/>staff portal</h1><p>Manage vehicles, leads, sales and payments.</p></div></div>
+    <div className="login-visual"><HeroGallery section="staff" priority/><Brand brand={brand} light/><div><h1>Dealership<br/>staff portal</h1><p>Manage vehicles, leads, sales and payments.</p></div></div>
     <div className="login-content"><a href="/" className="back-link"><ArrowLeft size={17}/> Back to showroom</a><form onSubmit={signIn}><h2>Staff sign in</h2>
-    <label>Email address<input type="email" name="email" autoComplete="username" required/></label>
-    <label>Password<input type="password" name="password" autoComplete="current-password" required/></label>
+    <label>Email address<input type="email" name="email" autoComplete="username" maxLength="254" required/></label>
+    <label htmlFor="staff-password">Password</label><div className="password-control"><input id="staff-password" type={showPassword?'text':'password'} name="password" autoComplete="current-password" maxLength="200" required/><button type="button" aria-label={showPassword?'Hide password':'Show password'} aria-pressed={showPassword} onClick={()=>setShowPassword(!showPassword)}>{showPassword?'Hide':'Show'}</button></div>
     <Notice error>{error}</Notice><button className="button dark" disabled={pending}>{pending?'Signing in…':'Sign in'} <ArrowRight size={17}/></button></form></div>
   </main>
   if(!data)return <main className="waiting"><Notice error>{error}</Notice>{error?<button className="button dark" onClick={()=>refresh().catch(handle)}>Retry</button>:'Loading dealership workspace…'}</main>
@@ -84,7 +86,7 @@ export default function Staff({brand}) {
   return <div className="staff-app">
     <aside className={'staff-sidebar '+(drawer?'open':'')}><Brand brand={data.brand} light/><nav aria-label="Staff navigation">
       {tabs.map(([key,label,Icon])=><a href={'#/staff/'+key} key={key} aria-current={active===key?'page':undefined}><Icon size={17}/><span>{label}</span>{key==='reminders'&&reminders.length>0&&<b>{reminders.length}</b>}</a>)}
-    </nav><a className="showroom-link" href="#/">Public showroom <ArrowUpRight size={15}/></a></aside>
+    </nav><a className="showroom-link" href="/">Public showroom <ArrowUpRight size={15}/></a></aside>
     {drawer&&<button className="drawer-layer" aria-label="Close navigation" onClick={()=>setDrawer(false)}/>}
     <div className="staff-content"><header className="staff-header"><button className="icon-button staff-menu" aria-label="Open staff navigation" onClick={()=>setDrawer(true)}><Menu/></button>
       <span>Dealership workspace</span><div className="staff-identity"><span>{staff.name}<small>{roles[staff.role]}</small></span><button className="icon-button" aria-label="Sign out" onClick={logout}><LogOut size={19}/></button></div>

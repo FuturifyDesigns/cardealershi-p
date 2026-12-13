@@ -99,6 +99,7 @@ export function RecordDialog({section,record,staff,data,close,changed,open}){
     <Notice error>{error}</Notice><Notice>{message}</Notice>
     <form className="record-form" onSubmit={save}>
       <div className="record-fields">{Object.entries(info.fields).filter(([key])=>Object.hasOwn(form,key)).map(([key,field])=>{
+        const limits = key==='year' ? {min:1900,max:new Date().getFullYear()+1} : key==='mileage' ? {min:0,max:3000000} : field.type==='money' ? {min:['payments','instalments','expenses','deals'].includes(section) ? .01 : 0,max:999999999.99} : {}
         const common={id:'field-'+key,name:key,required:field.required,disabled:readonly,value:form[key],onChange:event=>setForm({...form,[key]:event.target.value})}
         const values=field.table?(data[field.table]||[]).map(item=>[item.id,relatedLabel(data,field.table,item)]):field.options?.map(item=>[item,title(item)])
         if(values&&common.value&&!values.some(([id])=>String(id)===String(common.value)))values.push([common.value,title(common.value)])
@@ -107,7 +108,7 @@ export function RecordDialog({section,record,staff,data,close,changed,open}){
             <Photos paths={paths} remove={readonly?null:index=>setPaths(paths.filter((_,i)=>i!==index))}/>
             {!readonly&&<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={event=>setFiles([...event.target.files])}/>}
           </>:values?<select {...common}><option value="">Select {fieldLabel(key).toLowerCase()}</option>{values.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>:
-          <input {...common} type={field.type==='money'?'number':field.type} min={['money','number'].includes(field.type)?0:undefined} step={field.type==='money'?'.01':undefined}/>}
+          <input {...common} type={field.type==='money'?'number':field.type} {...limits} maxLength={key==='vin'?24:field.type==='email'?254:undefined} step={field.type==='money'?'.01':undefined}/>}
         </label>
       })}</div>
       {section==='leads'&&<Photos paths={paths}/>}

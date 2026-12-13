@@ -7,6 +7,8 @@ import { publicSettings, sampleVehicles } from './sample'
 import { About, ContactDetails, Footer, Hero, PageHero, showroomLink } from './showroom'
 import './style.css'
 import './showroom.css'
+import { AutoGallery } from './gallery'
+import './refinements.css'
 
 const Staff = lazy(() => import('./staff'))
 const staticPreview = import.meta.env.VITE_STATIC_PREVIEW === '1' || window.location.hostname.endsWith('.github.io')
@@ -21,7 +23,7 @@ export function Notice({error,children}) {
 }
 export function Brand({brand,light=false}) {
   return <a className={'brand '+(light ? 'light' : '')} href={window.location.pathname === '/admin' ? '/' : '#/'} aria-label={brand.name+' home'}>
-    {brand.logo ? <img src={asset(brand.logo)} alt="" /> : <span className="brand-icon"><CarFront size={22} strokeWidth={2.4}/></span>}
+    {brand.logo ? <img src={asset(brand.logo)} alt="" /> : <img className="demo-mark" src={asset('/motorhouse-mark.png')} alt=""/>}
     <span>{brand.name}<small>Motor dealership</small></span>
   </a>
 }
@@ -85,7 +87,12 @@ function App() {
   },[])
   useEffect(() => {
     if (!main.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const context = gsap.context(() => gsap.from('[data-enter]',{opacity:0,y:16,duration:.58,ease:'power2.out',stagger:.09,clearProps:'opacity,transform'}),main)
+    const mobile = window.matchMedia('(pointer:coarse)').matches
+    const context = gsap.context(() => {
+      gsap.from('[data-enter]', mobile
+        ? {opacity:0,y:11,duration:.38,ease:'power2.out',stagger:.05,clearProps:'opacity,transform'}
+        : {opacity:0,y:24,clipPath:'inset(0 0 30% 0)',duration:.72,ease:'power3.out',stagger:.09,clearProps:'opacity,transform,clipPath'})
+    },main)
     return () => context.revert()
   },[route])
 
@@ -123,7 +130,7 @@ function App() {
     </div></header>
     <main id="main-content" tabIndex={-1} ref={main}>
       {home && <Hero/>}
-      {showroom && <PageHero heading="Showroom" photo="/cars/road.jpg"/>}
+      {showroom && <PageHero heading="Showroom" section="showroom"/>}
       {(home || showroom) && <>
         <section className="catalogue shell" id="browse" aria-label="Showroom vehicles">
           <div className="section-heading"><h2>{home ? 'Showroom' : 'Browse vehicles'}</h2><span>{mode === 'loading' ? 'Loading inventory…' : filtered.length+' '+(filtered.length===1 ? 'vehicle' : 'vehicles')}</span></div>
@@ -138,25 +145,27 @@ function App() {
           </div>
           <div className="sort-row"><button className="text-button" type="button" onClick={()=>setFilters(initialFilters)} disabled={!Object.values(filters).some(Boolean)}>Clear filters</button><label>Sort by <select value={sort} onChange={e=>setSort(e.target.value)}><option value="recent">Recently listed</option><option value="low">Lowest price</option><option value="high">Highest price</option><option value="mileage">Lowest mileage</option></select></label></div>
           <div className="cards">{filtered.map(item=><VehicleCard key={item.id} vehicle={item}/>)}</div>
-          {mode !== 'loading' && !filtered.length && <div className="empty">No vehicles match these filters. <button className="text-button" onClick={()=>setFilters(initialFilters)}>Clear filters</button></div>}
+          {mode !== 'loading' && !filtered.length && <div className="empty">{Object.values(filters).some(Boolean) ? 'No vehicles match these filters.' : 'Coming soon'} {Object.values(filters).some(Boolean) && <button className="text-button" onClick={()=>setFilters(initialFilters)}>Clear filters</button>}</div>}
         </section>
         <section className="sell-band"><div className="shell"><div><h2>Have a car to sell?</h2><p>Send us a few details and photos for a valuation or consignment review.</p></div><a className="button accent" href="#/sell">Submit your vehicle <ArrowRight size={17}/></a></div></section>
       </>}
       {activeRecord && <VehicleDetail key={activeRecord.id} vehicle={activeRecord} mode={mode} onRequest={kind=>openForm(kind,activeRecord)}/>}
       {route === '/about' && <About brand={brand}/>}
-      {route === '/sell' && <><PageHero heading="Sell your car" photo="/cars/hero.jpg"/><section className="shell sell-page"><div className="sell-copy"><h2>Valuations and consignment</h2><p>Tell us about your car and add photos.</p></div><RequestForm kind="valuation" mode={mode} inline/></section></>}
-      {route === '/contact' && <><PageHero heading="Contact us" photo="/cars/road.jpg"/><section className="shell sell-page contact-page"><div><h2>Get in touch</h2><ContactDetails brand={brand}/></div><RequestForm kind="contact" mode={mode} inline/></section></>}
-      {staticPreview && route.startsWith('/staff') ? <section className="shell empty"><h1>Staff sign in</h1><p>Staff accounts are available on the hosted dealership app.</p><a href={showroomLink}>Browse showroom <ArrowRight size={16}/></a></section> : !publicPage && !activeRecord && <div className="shell empty"><h1>{mode === 'loading' ? 'Loading vehicle' : 'Listing unavailable'}</h1><a href={showroomLink}>Back to showroom <ArrowRight size={16}/></a></div>}
+      {route === '/sell' && <><PageHero heading="Sell your car" section="sell"/><section className="shell sell-page"><div className="sell-copy"><h2>Valuations and consignment</h2><p>Tell us about your car and add photos.</p></div><RequestForm kind="valuation" mode={mode} inline/></section></>}
+      {route === '/contact' && <><PageHero heading="Contact us" section="contact"/><section className="shell sell-page contact-page"><div><h2>Get in touch</h2><ContactDetails brand={brand}/></div><RequestForm kind="contact" mode={mode} inline/></section></>}
+      {staticPreview && route.startsWith('/staff') ? <section className="shell empty"><h1>Staff sign in</h1><ComingSoon/><a href={showroomLink}>Browse showroom <ArrowRight size={16}/></a></section> : !publicPage && !activeRecord && <div className="shell empty"><h1>{mode === 'loading' ? 'Loading vehicle' : 'Listing unavailable'}</h1><a href={showroomLink}>Back to showroom <ArrowRight size={16}/></a></div>}
     </main>
     <Footer brand={brand} staffLink={staffLink} brandElement={<Brand brand={brand} light/>}/>
     {form && <RequestDialog form={form} close={closeForm} mode={mode}/>}
   </div>
 }
 
+function ComingSoon(){return <p className="coming-soon">Coming soon</p>}
+
 function VehicleCard({vehicle}) {
   return <article className="vehicle-card">
     <a className="vehicle-photo" href={'#/vehicle/'+vehicle.id} aria-label={'View '+vehicleName(vehicle)}>
-      {vehicle.photos?.length ? <img loading="lazy" src={asset(vehicle.photos[0])} alt={vehicleName(vehicle)}/> : <CarFront size={68}/>}
+      {vehicle.photos?.length ? <AutoGallery photos={vehicle.photos} label={vehicleName(vehicle)}/> : <CarFront size={68}/>}
       <span className={'availability '+vehicle.status}>{title(vehicle.status)}</span>
     </a>
     <div className="vehicle-body">
@@ -169,20 +178,18 @@ function VehicleCard({vehicle}) {
 }
 
 function VehicleDetail({vehicle,mode,onRequest}) {
-  const [index,setIndex] = useState(0)
   const photos = vehicle.photos || []
   return <div className="shell detail-page">
     <a className="back-link" href={showroomLink}>Back to showroom <ArrowRight size={15}/></a>
     <div className="detail-layout">
-      <div><div className="detail-photo">{photos.length ? <img src={asset(photos[index] || photos[0])} alt={vehicleName(vehicle)+' photo '+(index+1)}/> : <CarFront size={100}/>}</div>
-      {photos.length>1 && <div className="thumbnails">{photos.map((path,i)=><button key={i} aria-label={'View photo '+(i+1)} aria-pressed={i===index} onClick={()=>setIndex(i)}><img src={asset(path)} alt=""/></button>)}</div>}</div>
+      <div className="detail-photo">{photos.length ? <AutoGallery photos={photos} label={vehicleName(vehicle)} priority/> : <CarFront size={100}/>}</div>
       <div className="detail-content"><span className={'availability '+vehicle.status}>{title(vehicle.status)}</span><p className="overline">{vehicle.year} · {title(vehicle.condition)}</p>
         <h1>{vehicle.make} {vehicle.model}</h1><strong className="detail-price">{pula(vehicle.price)}</strong>
         <div className="spec-line"><span><Gauge size={18}/>{distance(vehicle.mileage)}</span>{vehicle.transmission && <span><Settings2 size={18}/>{vehicle.transmission}</span>}{vehicle.fuel && <span><Fuel size={18}/>{vehicle.fuel}</span>}</div>
         {vehicle.trim && <p>Trim · {vehicle.trim}</p>}{vehicle.colour && <p>Colour · {vehicle.colour}</p>}
         <p className="preserve">{vehicle.description}</p>
         <div className="finance"><strong>Financing enquiries</strong><p className="preserve">{vehicle.financing || 'Ask the dealership about payment and instalment options for this vehicle.'}</p></div>
-        {['preview','offline'].includes(mode) ? <Notice>Enquiries open on the connected dealership site.</Notice> : <div className="detail-actions">
+        {['preview','offline'].includes(mode) ? <ComingSoon/> : <div className="detail-actions">
           <button className="button dark" onClick={()=>onRequest('enquiry')}>Enquire now <ArrowRight size={16}/></button>
           <button className="button outline" onClick={()=>onRequest('test-drive')}><Calendar size={16}/> Request test drive</button>
           {vehicle.status==='available' && <button className="button outline" onClick={()=>onRequest('reservation')}>Request reservation</button>}
@@ -218,7 +225,7 @@ function RequestForm({kind,record,mode,inline=false}) {
     catch(error){setError(error.message)}
     finally{setBusy(false)}
   }
-  if (mode === 'preview') return <Notice>{kind === 'contact' ? 'Online messages are available on the hosted dealership app.' : 'Vehicle submissions are available on the hosted dealership app.'}</Notice>
+  if (mode === 'preview') return <ComingSoon/>
   if (result) return <div className="request-form"><CircleCheck size={38}/><h2>Request received</h2><p>Reference #{result.id}</p></div>
   return <form className="request-form" onSubmit={submit}>
     <h2>{requestTitles[kind]}</h2>

@@ -4,12 +4,14 @@ export function assert(condition, message, status = 400) {
   if (!condition) throw Object.assign(new Error(message), {status})
 }
 const string = (max, required = false) => value => {
-  const result = (value ?? '').toString().trim()
+  assert(value == null || typeof value === 'string','Enter text')
+  const result = (value ?? '').trim()
   assert(result.length <= max && (!required || result.length), 'Enter a valid value')
   return result || null
 }
 const integer = (min, max) => value => {
-  assert(value !== '' && value !== null && Number.isSafeInteger(Number(value)) && Number(value) >= min && Number(value) <= max, 'Enter a valid whole number')
+  const numeric = typeof value === 'number' || (typeof value === 'string' && /^\d+$/.test(value))
+  assert(numeric && Number.isSafeInteger(Number(value)) && Number(value) >= min && Number(value) <= max,'Enter a whole number from '+min+' to '+max)
   return Number(value)
 }
 export const cash = (min = 0) => value => {

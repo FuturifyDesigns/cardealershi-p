@@ -81,6 +81,15 @@ if (demo && !one("SELECT value FROM settings WHERE key='demo_seeded'")) {
   })
 }
 
+if (demo) {
+  transaction(() => {
+    for (const {id,photos} of sampleVehicles) {
+      const vin = 'DEMOMOTORHOUSE'+String(id).padStart(3,'0')
+      run('UPDATE vehicles SET photos=? WHERE vin=? AND photos=?',JSON.stringify(photos),vin,JSON.stringify(photos.slice(0,1)))
+    }
+  })
+}
+
 if (!demo && !one('SELECT id FROM staff LIMIT 1')) {
   const { OWNER_EMAIL, OWNER_PASSWORD } = process.env
   if (!OWNER_EMAIL || !OWNER_PASSWORD || OWNER_PASSWORD.length < 16) {

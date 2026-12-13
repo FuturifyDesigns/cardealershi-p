@@ -182,7 +182,8 @@ app.patch('/api/staff/team/:id',allow('manager'),(req,res) => {
   assert(user,'Staff account not found',404)
   assert(managedRoles.includes(user.role),'Only Accountant and Salesperson access can be changed here',403)
   const role = choice(...managedRoles)(req.body.role)
-  const active = req.body.active === 1 ? 1 : 0
+  const {active} = req.body
+  assert(active === 0 || active === 1,'Choose an access status')
   transaction(() => {
     update('staff',id,{role,active})
     run('DELETE FROM sessions WHERE staff_id=?',id)
