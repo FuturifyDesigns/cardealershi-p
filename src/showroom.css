@@ -120,9 +120,9 @@
   .motor-public .header-inner{min-height:62px}
   .motor-public .site-header nav{top:62px;background:#101217;border-color:var(--line);padding-block:15px}
   .motor-public .site-header nav a[aria-current]::after{width:30px}
-  .motor-public .motor-hero{min-height:clamp(480px,76svh,680px)}
-  .motor-public .hero-inner{padding-bottom:95px}
-  .motor-public .hero h1{font-size:clamp(53px,12vw,86px)}
+  .motor-public .motor-hero{min-height:clamp(520px,82svh,720px)}
+  .motor-public .hero-inner{padding-bottom:56px}
+  .motor-public .hero h1.hero-brand{font-size:clamp(44px,13vw,72px)}
   .motor-public .hero-shade{background:linear-gradient(0deg,#090a0df5 0%,#10111442 72%)}
   .motor-public .catalogue{padding:44px 0;scroll-margin-top:63px}
   .motor-public .page-hero{min-height:240px;padding:65px 0 32px}
