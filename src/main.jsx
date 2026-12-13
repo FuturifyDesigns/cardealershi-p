@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { ArrowRight, ArrowUpRight, Calendar, CarFront, CircleCheck, Fuel, Gauge, MapPin, Menu, Settings2, X } from 'lucide-react'
 import gsap from 'gsap'
 import { api, asset, backend, distance, pula, title, vehicleName, watchUpdates } from './api'
+import { useSupabase } from './supabase'
 import { currentRoute, hrefFor, onRouteChange } from './routes'
 import { publicSettings, sampleVehicles } from './sample'
 import { About, ContactPage, Footer, Hero, HomeIntro, PageHero, showroomLink } from './showroom'
@@ -12,7 +13,7 @@ import { AutoGallery } from './gallery'
 import './refinements.css'
 
 const Staff = lazy(() => import('./staff'))
-const staticPreview = import.meta.env.VITE_STATIC_PREVIEW === '1' || window.location.hostname.endsWith('.github.io')
+const staticPreview = !useSupabase && (import.meta.env.VITE_STATIC_PREVIEW === '1' || window.location.hostname.endsWith('.github.io'))
 const sampleCatalogue = sampleVehicles.map(item => ({...item,price:item.price*100}))
 const listingFormRoute = '/showroom/list-your-car'
 const staffLink = hrefFor('/staff')
@@ -66,15 +67,17 @@ function App() {
     }
     refresh().then(pollUpdates => {
       if (!active) return
-      if (!pollUpdates) {
-        events = new EventSource(backend+'/api/events')
-        events.addEventListener('catalogue',refresh)
-        events.onerror = () => {
-          if (timer || !active) return
-          timer = setInterval(refresh,120000)
-        }
-        events.addEventListener('open',() => { clearInterval(timer); timer = null })
-      } else stopWatching = watchUpdates('/updates',refresh)
+      if (useSupabase || pollUpdates) {
+        stopWatching = watchUpdates('/updates', refresh)
+        return
+      }
+      events = new EventSource(backend+'/api/events')
+      events.addEventListener('catalogue',refresh)
+      events.onerror = () => {
+        if (timer || !active) return
+        timer = setInterval(refresh,120000)
+      }
+      events.addEventListener('open',() => { clearInterval(timer); timer = null })
     })
     return () => { active = false; events?.close(); stopWatching?.(); clearInterval(timer) }
   },[])

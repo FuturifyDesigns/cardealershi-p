@@ -1,6 +1,6 @@
 # Motorhouse dealership management system
 
-Motorhouse is temporary branding. The React and GSAP showroom takes enquiries, test-drive requests, reservation requests, valuations and consignments. The staff portal and public catalogue are served by the same Node.js process and database. Changes to vehicle availability propagate to open showroom pages through Server-Sent Events, with a periodic refresh for reconnects.
+Motorhouse is temporary branding. The public showroom and staff portal run on **GitHub Pages + Supabase** (Auth, Postgres, Storage, Realtime, Edge Functions). The optional local Node.js/SQLite server remains for offline demos only.
 
 ## Local demo
 
@@ -32,15 +32,25 @@ In Staff accounts, Managers create Accountant and Salesperson accounts, assign e
 5. Record deposits and subsequent payments against the deal. Instalment schedule amounts represent the agreed total and payments are applied oldest-first. A deposit therefore reduces the earliest scheduled amount. To show the customer's deposit separately on a schedule, enter a first instalment in the amount of the deposit.
 6. Download branded quotations, contracts, receipts, customer statements or purchase orders from their corresponding records. Review the agreed terms before printing a sales contract. Reports support date, vehicle, salesperson and supplier filters and Excel/PDF exports.
 
-## Live hosting and handover
+## Live hosting (GitHub Pages + Supabase)
 
-GitHub Pages is a static host. Run the app on a Node.js host with HTTPS and a persistent disk, or use the included Dockerfile. Run a single application instance when using SQLite. Store the configuration in the hosting provider's private environment variables. See .env.example. Create a separate live data volume. Supply OWNER_EMAIL, OWNER_PASSWORD, MANAGER_EMAIL and MANAGER_PASSWORD privately to provision the first Owner and Manager. Each password must have at least 16 characters. Use your real hostname for PUBLIC_ORIGIN and set TRUST_PROXY only to match the actual proxy layout. Keep the demo isolated from live contacts and never share its passwords as production credentials.
+Production target: https://futurifydesigns.github.io/cardealershi-p/
 
-The app makes online database backups with photo files into BACKUP_DIR, keeping up to 14 dated snapshots. Put that directory on a separately backed-up volume. Restore during maintenance with the app stopped by copying the snapshot's dealership.sqlite and uploads folder into a fresh data directory. Point DATA_DIR at the restored directory, then restart and verify accounts, records and media.
+1. Create a Supabase project and apply the dealership schema (tables, RLS, storage bucket `vehicle-photos`, RPCs, Edge Functions `public-request` and `create-staff`).
+2. Set GitHub repository variable `VITE_SUPABASE_URL` and secret `VITE_SUPABASE_ANON_KEY`.
+3. In Supabase Auth, allow the Pages origin as Site URL / redirect URL.
+4. Push to `main` — the Pages workflow builds with those env vars and deploys the live showroom + `/staff` sign-in.
 
-A domain and provisioned mailboxes are required for branded mail. Configure MX, SPF, DKIM and DMARC using the selected provider's settings. Then set the SMTP environment variables for personalised outbound email and customer instalment reminders. Dashboard reminders work with the database alone. Email reminders attempt delivery when an unpaid instalment is within three days and the customer has an email address. Customer payment information stays in staff views and authorised PDF exports. Ownership handover includes the repo, server environment access, live database and media backup, domain/mail provider access, and production owner credentials delivered privately.
+Demo staff accounts (rotate before real client handover):
 
-The GitHub Pages workflow publishes a static showroom preview from main using VITE_STATIC_PREVIEW=1 at https://futurifydesigns.github.io/cardealershi-p/ with clean paths (no hash URLs). Sign in is available in-site at /staff on the live Node.js app. The preview uses sample listings. Staff login and enquiry submissions require the hosted Node.js app. A temporary HTTPS demo can use separate sample data with DEMO_MODE=1 and a unique DEMO_ACCESS_SECRET. Set POLL_UPDATES=1 when the tunnel does not support server-sent events.
+| Role | Address | Password |
+| --- | --- | --- |
+| Owner | owner@motorhouse.demo | Motorhouse!Demo-Owner27 |
+| Manager | manager@motorhouse.demo | Motorhouse!Demo-Manager27 |
+| Accountant | accountant@motorhouse.demo | Motorhouse!Demo-Accounts27 |
+| Sales | sales@motorhouse.demo | Motorhouse!Demo-Sales27 |
+
+Local Vite: copy `.env.example` to `.env.local` with the same `VITE_SUPABASE_*` values. The Node/SQLite path (`npm run demo`) is optional for offline demos only.
 
 ## Verification
 

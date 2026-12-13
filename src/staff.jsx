@@ -1,6 +1,7 @@
 import React, {useEffect,useState} from 'react'
 import { ArrowLeft,ArrowRight,ArrowUpRight,Bell,CalendarClock,CarFront,ClipboardList,FileText,Gauge,LayoutDashboard,LogOut,Menu,Plus,Search,Settings,ShieldCheck,Users,Wallet } from 'lucide-react'
 import { api,backend,pula,title,watchUpdates } from './api'
+import { useSupabase } from './supabase'
 import { hrefFor, onRouteChange, staffSection } from './routes'
 import { HeroGallery } from './gallery'
 import { Brand,Notice } from './main'
@@ -38,14 +39,14 @@ export default function Staff({brand}) {
     const sync=()=>refresh().catch(handle)
     let timer
     sync()
-    const stream=staff.pollUpdates ? null : new EventSource(backend+'/api/events')
+    const stream=(!useSupabase && !staff.pollUpdates) ? new EventSource(backend+'/api/events') : null
     stream?.addEventListener('change',sync)
     stream?.addEventListener('catalogue',sync)
     if(stream){
       stream.onerror=()=>{if(timer)return;timer=setInterval(sync,120000)}
       stream.addEventListener('open',()=>{clearInterval(timer);timer=null})
     }
-    const stopWatching=staff.pollUpdates ? watchUpdates('/staff/updates',sync,handle) : null
+    const stopWatching=(useSupabase || staff.pollUpdates) ? watchUpdates('/staff/updates',sync,handle) : null
     return ()=>{stream?.close();stopWatching?.();clearInterval(timer)}
   },[staff])
   useEffect(()=>{
