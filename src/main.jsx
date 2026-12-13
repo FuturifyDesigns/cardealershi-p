@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, lazy, Suspense } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowRight, ArrowUpRight, Calendar, CarFront, CircleCheck, Fuel, Gauge, MapPin, Menu, Settings2, X } from 'lucide-react'
 import gsap from 'gsap'
@@ -97,27 +97,33 @@ function App() {
     }
   },[route,mode])
 
-  useEffect(() => {
-    if (!main.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const mobile = window.matchMedia('(pointer:coarse)').matches
-    const context = gsap.context(() => {
+  useLayoutEffect(() => {
+    const content = main.current
+    if (!content) return
+    const animations = gsap.matchMedia(content)
+    animations.add('(prefers-reduced-motion: no-preference)', () => {
+      const mobile = window.matchMedia('(max-width: 780px)').matches
+      const fade = { opacity: 0, y: mobile ? 12 : 20, duration: .48, ease: 'power2.out', clearProps: 'opacity,transform' }
       if (route === '/') {
-        gsap.from('.motor-hero h1', { y: mobile ? 36 : 64, opacity: 0, duration: 0.9, ease: 'power3.out', delay: 0.08 })
-        gsap.from('.motor-hero .hero-lead', { y: 20, opacity: 0, duration: 0.55, delay: 0.2, ease: 'power2.out' })
-        gsap.from('.motor-hero .hero-actions > *', { y: 26, opacity: 0, duration: 0.5, stagger: 0.11, delay: 0.32, ease: 'power2.out' })
-        gsap.from('.santa-model-card',{
-          scrollTrigger:{trigger:'.santa-model-grid',start:'top 90%',once:true},
-          y:mobile ? 12 : 28,opacity:0,stagger:mobile ? .05 : .1,duration:.55,ease:'power2.out',clearProps:'opacity,transform',
+        gsap.from('[data-hero-reveal]', { ...fade, stagger: .12 })
+        gsap.from('.santa-services h2', {
+          ...fade,
+          scrollTrigger: { trigger: '.santa-services', start: 'top 90%', once: true },
+        })
+        content.querySelectorAll('.santa-service-card').forEach((card, index) => {
+          gsap.from(card.querySelectorAll('[data-service-reveal]'), {
+            ...fade,
+            delay: mobile ? 0 : index * .12,
+            stagger: .09,
+            scrollTrigger: { trigger: card, start: 'top 88%', once: true },
+          })
         })
       } else {
-        gsap.from('[data-enter]', {
-          opacity: 0, y: mobile ? 11 : 22, duration: mobile ? .38 : .62, ease: 'power2.out',
-          stagger: mobile ? .05 : .08, clearProps: 'opacity,transform',
-        })
+        gsap.from('[data-enter]', { ...fade, duration: mobile ? .38 : .62, stagger: mobile ? .05 : .08 })
       }
-    }, main)
-    return () => context.revert()
-  }, [route, mode, vehicles])
+    })
+    return () => animations.revert()
+  }, [route])
 
   if (!staticPreview && isAdminRoute(route)) return <Suspense fallback={<div className="waiting">Loading staff portal…</div>}><Staff brand={brand}/></Suspense>
 

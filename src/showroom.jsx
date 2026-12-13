@@ -19,12 +19,12 @@ export function Hero({brand}){
     <div className="hero-shade"/>
     <div className="shell hero-inner">
       <div className="santa-hero-copy">
-        <span className="santa-location"><MapPin size={14}/> {brand.location || 'Gaborone, Botswana'}</span>
-        <h1 className="hero-brand">{brand.name}</h1>
-        <p className="hero-lead">Vehicle sales, viewings and consignment.</p>
+        <span className="santa-location" data-hero-reveal><MapPin size={14}/> {brand.location || 'Gaborone, Botswana'}</span>
+        <h1 className="hero-brand" data-hero-reveal>{brand.name}</h1>
+        <p className="hero-lead" data-hero-reveal>Vehicle sales, viewings and consignment.</p>
         <div className="hero-actions">
-          <a className="button accent" href={showroomLink}>Browse showroom <ArrowRight size={19}/></a>
-          <a className="button outline light" href={hrefFor('/contact')}>Contact us <ArrowUpRight size={17}/></a>
+          <a className="button accent" href={showroomLink} data-hero-reveal>Browse showroom <ArrowRight size={19}/></a>
+          <a className="button outline light" href={hrefFor('/contact')} data-hero-reveal>Contact us <ArrowUpRight size={17}/></a>
         </div>
       </div>
     </div>
@@ -35,11 +35,11 @@ export function HomeIntro(){
   return <section className="shell santa-services" aria-labelledby="santa-services-heading">
     <h2 id="santa-services-heading">What we do</h2>
     <div className="santa-service-grid">{services.map(service=><article className="santa-service-card" key={service.title}>
-      <img src={asset(service.image)} alt="" loading="eager" decoding="async"/>
+      <img src={asset(service.image)} alt="" loading="eager" decoding="async" data-service-reveal/>
       <div>
-        <h3>{service.title}</h3>
-        <p>{service.description}</p>
-        <a className="text-button" href={service.href}>{service.action} <ArrowUpRight size={16} aria-hidden="true"/></a>
+        <h3 data-service-reveal>{service.title}</h3>
+        <p data-service-reveal>{service.description}</p>
+        <a className="text-button" href={service.href} data-service-reveal>{service.action} <ArrowUpRight size={16} aria-hidden="true"/></a>
       </div>
     </article>)}</div>
   </section>

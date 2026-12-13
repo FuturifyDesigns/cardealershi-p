@@ -199,6 +199,21 @@ test('public screens stay responsive and demo role signs into staff on mobile',a
   expect(publicData.vehicles.every(item=>!Object.hasOwn(item,'vin')&&!Object.hasOwn(item,'purchase_price'))).toBe(true)
 })
 
+test('homepage reveals services on scroll and respects reduced motion',async({page})=>{
+  await page.setViewportSize({width:390,height:620})
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await page.goto('/')
+  await expect(page.getByRole('heading',{name:'SANTA MOTORS',exact:true})).toHaveCSS('opacity','1')
+  const lastCard=page.getByRole('article').filter({has:page.getByRole('heading',{name:'Sell your vehicle',exact:true})})
+  const action=lastCard.getByRole('link',{name:'Submit a vehicle'})
+  await expect(action).toHaveCSS('opacity','0')
+  await lastCard.evaluate(card=>card.scrollIntoView({block:'center',behavior:'instant'}))
+  await expect(action).toHaveCSS('opacity','1')
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.goto('/')
+  await expect(action).toHaveCSS('opacity','1')
+})
+
 test('about, contact, carousel and sign-in portal work from public navigation',async({page,request})=>{
   await page.goto('/')
   await expect(page.locator('.motor-hero .auto-gallery img')).toHaveCount(2)
