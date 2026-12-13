@@ -37,11 +37,11 @@ export default function Staff({brand}) {
     if(!staff)return
     const sync=()=>refresh().catch(handle)
     sync()
-    const stream=new EventSource(backend+'/api/events')
-    stream.addEventListener('change',sync)
-    stream.addEventListener('catalogue',sync)
-    const timer=setInterval(sync,30000)
-    return ()=>{stream.close();clearInterval(timer)}
+    const stream=staff.pollUpdates ? null : new EventSource(backend+'/api/events')
+    stream?.addEventListener('change',sync)
+    stream?.addEventListener('catalogue',sync)
+    const timer=setInterval(sync,staff.pollUpdates ? 3000 : 30000)
+    return ()=>{stream?.close();clearInterval(timer)}
   },[staff])
   useEffect(()=>{
     if(!toast)return
@@ -63,7 +63,7 @@ export default function Staff({brand}) {
   if(staff===undefined)return <div className="waiting">Loading staff portal…</div>
   if(!staff)return <main className="login-page">
     <div className="login-visual" style={{backgroundImage:'linear-gradient(80deg,#111a15dd,#111a1530),url('+asset('/cars/hero.jpg')+')'}}><Brand brand={brand} light/><div><h1>Dealership<br/>staff portal</h1><p>Manage vehicles, leads, sales and payments.</p></div></div>
-    <div className="login-content"><a href="#/" className="back-link"><ArrowLeft size={17}/> Back to showroom</a><form onSubmit={signIn}><h2>Staff sign in</h2>
+    <div className="login-content"><a href="/" className="back-link"><ArrowLeft size={17}/> Back to showroom</a><form onSubmit={signIn}><h2>Staff sign in</h2>
     <label>Email address<input type="email" name="email" autoComplete="username" required/></label>
     <label>Password<input type="password" name="password" autoComplete="current-password" required/></label>
     <Notice error>{error}</Notice><button className="button dark" disabled={pending}>{pending?'Signing in…':'Sign in'} <ArrowRight size={17}/></button></form></div>
@@ -75,7 +75,7 @@ export default function Staff({brand}) {
     ['reminders','Reminders',Bell],
     ...(['owner','manager','accountant'].includes(staff.role)?[['reports','Reports',Gauge]]:[]),
     ...(['owner','manager'].includes(staff.role)?[['audit','Audit trail',ShieldCheck]]:[]),
-    ...(staff.role==='owner'?[['team','Staff accounts',Users]]:[]),['settings','Settings',Settings],
+    ...(staff.role==='manager'?[['team','Staff accounts',Users]]:[]),['settings','Settings',Settings],
   ]
   const [active,label]=tabs.find(([key])=>key===section)||tabs[0]
   const info=modules[active]
@@ -93,9 +93,9 @@ export default function Staff({brand}) {
     </div><Notice error>{error}</Notice><Notice>{toast}</Notice>
     {active==='overview'&&<Overview data={data} reminders={reminders}/>}
     {active==='reminders'&&<ReminderList items={reminders}/>}
-    {active==='reports'&&<Reports data={data}/>}
+    {active==='reports'&&<Reports data={data} pollUpdates={staff.pollUpdates}/>}
     {active==='audit'&&<Audit/>}
-    {active==='team'&&<Team staff={staff} data={data} refresh={refresh}/>}
+    {active==='team'&&<Team data={data} refresh={refresh}/>}
     {active==='settings'&&<SettingsForm staff={staff} data={data} refresh={refresh}/>}
     {info&&<div className="staff-panel">
       <label className="table-search"><Search size={17}/><input aria-label={'Search '+label.toLowerCase()} placeholder={'Search '+label.toLowerCase()} value={search} onChange={event=>setSearch(event.target.value)}/></label>

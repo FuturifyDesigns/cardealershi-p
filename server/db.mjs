@@ -5,6 +5,10 @@ import { resolve, join } from 'node:path'
 import { sampleVehicles, publicSettings } from '../src/sample.js'
 
 export const demo = process.env.DEMO_MODE === '1'
+const demoSecret = process.env.DEMO_ACCESS_SECRET
+if (demo && (process.env.NODE_ENV === 'production' || process.env.COOKIE_SECURE === '1') && (demoSecret?.length ?? 0) < 32) {
+  throw new Error('Set a unique DEMO_ACCESS_SECRET of at least 32 characters for a hosted demo.')
+}
 export const directory = resolve(process.env.DATA_DIR || (demo ? 'data/demo' : 'data/live'))
 export const uploads = join(directory, 'uploads')
 mkdirSync(uploads, { recursive: true })
@@ -67,7 +71,7 @@ if (demo && !one("SELECT value FROM settings WHERE key='demo_seeded'")) {
       ['manager','Demo Manager','Motorhouse!Demo-Manager27'],
       ['accountant','Demo Accountant','Motorhouse!Demo-Accounts27'],
       ['sales','Demo Salesperson','Motorhouse!Demo-Sales27'],
-    ]) insert('staff', { role, name, email: role+'@motorhouse.demo', password: hashPassword(password) })
+    ]) insert('staff', { role, name, email: role+'@motorhouse.demo', password: hashPassword(demoSecret ? digest(demoSecret+':'+role).slice(0,24) : password) })
     const supplier = insert('suppliers', {name:'Demo Vehicle Auction',type:'Auction',email:'',phone:'',notes:'Sample supplier'})
     for (const { id, price, photos, ...vehicle } of sampleVehicles) {
       insert('vehicles', {...vehicle, price: price*100, purchase_price: Math.round(price*.82)*100,
@@ -83,6 +87,17 @@ if (!demo && !one('SELECT id FROM staff LIMIT 1')) {
     throw new Error('Set OWNER_EMAIL and an OWNER_PASSWORD of at least 16 characters before first live startup.')
   }
   insert('staff', { role:'owner', name:process.env.OWNER_NAME || 'Dealership Owner', email:OWNER_EMAIL.trim().toLowerCase(), password:hashPassword(OWNER_PASSWORD) })
+}
+
+if (!demo && !one("SELECT id FROM staff WHERE role='manager' AND active=1")) {
+  const {MANAGER_EMAIL,MANAGER_PASSWORD,MANAGER_NAME} = process.env
+  if (MANAGER_EMAIL || MANAGER_PASSWORD) {
+    const email = MANAGER_EMAIL?.trim().toLowerCase()
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !MANAGER_PASSWORD || MANAGER_PASSWORD.length < 16) {
+      throw new Error('Set MANAGER_EMAIL and a MANAGER_PASSWORD of at least 16 characters to provision the first Manager.')
+    }
+    insert('staff',{role:'manager',name:MANAGER_NAME?.trim() || 'Dealership Manager',email,password:hashPassword(MANAGER_PASSWORD)})
+  }
 }
 
 let backupRunning = false

@@ -60,7 +60,7 @@ export const fields = {
     price:cash(), purchase_price:cash(), supplier_id:ref('suppliers'), description:t(4000), financing:t(2000), photos},
   suppliers: {name:t(140,true),type:choice('Supplier','Auction','Private seller','Trade-in'),email,phone:t(36),notes:t(2000)},
   customers: {name:t(140,true),email,phone:t(36),preferences:t(2000),assigned_to:ref('staff')},
-  leads: {kind:choice('enquiry','test-drive','reservation','valuation','consignment'),name:t(140,true),email,phone:t(36),
+  leads: {kind:choice('enquiry','test-drive','reservation','valuation','consignment','contact'),name:t(140,true),email,phone:t(36),
     message:t(3000),vehicle_id:ref('vehicles'),customer_id:ref('customers'),requested_at:date,car_details:t(1000),
     photos,assigned_to:ref('staff'),status:choice('new','contacted','approved','closed','declined'),follow_up:date},
   interactions: {customer_id:ref('customers'),lead_id:ref('leads'),channel:choice('Email','Phone','WhatsApp','In person','Other'),notes:t(3000,true)},

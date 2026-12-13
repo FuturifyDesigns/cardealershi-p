@@ -8,7 +8,7 @@ import { once } from 'node:events'
 import { all, one, run, insert, update, transaction, audit, digest, random, hashPassword, verifyPassword, settings, today, demo, uploads, saveBackup } from './db.mjs'
 import { assert, validate, fields, email, date, choice, catalog, visible, permissions } from './fields.mjs'
 import { dealSummary, saveRecord, removeInstalment, report } from './business.mjs'
-import { sendPdf, sendDocument, sendWorkbook, roles, money } from './documents.mjs'
+import { sendPdf, sendDocument, sendWorkbook, money } from './documents.mjs'
 import { refreshReminders, sendEmail, smtpReady } from './reminders.mjs'
 
 const app = express()
@@ -65,6 +65,7 @@ const publicBrand = () => {
   const {name,location,email,phone,logo} = settings()
   return {name,location,email,phone,logo}
 }
+const managedRoles = ['accountant','sales']
 const listStaff = () => all('SELECT id,name,email,role,active,created_at FROM staff ORDER BY name')
 const mediaFilename = /^[a-f0-9]{64}\.(jpg|webp|png)$/
 function storePhotos(files) {
@@ -80,8 +81,10 @@ function storePhotos(files) {
   })
 }
 
+const pollUpdates = process.env.POLL_UPDATES === '1'
+
 app.get('/api/health',(req,res) => res.json({status:'ok',demo}))
-app.get('/api/catalogue',(req,res) => res.json({vehicles:catalog(),brand:publicBrand(),demo}))
+app.get('/api/catalogue',(req,res) => res.json({vehicles:catalog(),brand:publicBrand(),demo,pollUpdates}))
 app.get('/api/events',(req,res) => {
   if (subscribers.size >= 150) return res.sendStatus(503)
   res.set({'Content-Type':'text/event-stream','Cache-Control':'no-cache, no-transform','X-Accel-Buffering':'no'})
@@ -109,16 +112,17 @@ app.get('/api/media/:filename',(req,res) => {
   })
 })
 app.post('/api/requests',limiter(12,60*60*1000),upload.array('files',8),(req,res) => {
-  const input = req.body
+  const input = req.body ?? {}
   assert(!input.website,'Invalid request')
   const values = validate(fields.leads,{...input,photos:[],customer_id:null,assigned_to:null,status:'new',follow_up:null})
   assert(values.email || values.phone,'Provide an email address or telephone number')
   const sell = ['valuation','consignment'].includes(values.kind)
-  if (sell) assert(values.car_details && req.files.length,'Enter vehicle details and upload at least one photo')
+  if (sell) assert(values.car_details && req.files?.length,'Enter vehicle details and upload at least one photo')
+  else if (values.kind === 'contact') assert(values.message,'Enter a message')
   else assert(values.vehicle_id && catalog(values.vehicle_id).length,'Vehicle is no longer listed',409)
   if (values.kind === 'reservation') assert(catalog(values.vehicle_id)[0].status === 'available','Vehicle is already reserved',409)
   if (['test-drive','reservation'].includes(values.kind)) assert(values.requested_at >= today(),'Choose today or a future date')
-  values.photos = JSON.stringify(storePhotos(req.files))
+  values.photos = JSON.stringify(storePhotos(sell ? req.files : []))
   const id = transaction(() => {
     const saved = insert('leads',values)
     audit(null,'public request','leads',saved,values.kind)
@@ -137,11 +141,11 @@ app.post('/api/login',limiter(12,15*60*1000),(req,res) => {
   insert('sessions',{token:digest(token),staff_id:user.id,expires:Date.now()+8*60*60*1000})
   audit(user,'sign in','staff',user.id)
   res.cookie('dealer_session',token,{...cookie,maxAge:8*60*60*1000})
-  res.json({id:user.id,email:user.email,name:user.name,role:user.role})
+  res.json({id:user.id,email:user.email,name:user.name,role:user.role,pollUpdates})
 })
 
 app.use('/api/staff',loginRequired)
-app.get('/api/staff/me',(req,res) => res.json(req.staff))
+app.get('/api/staff/me',(req,res) => res.json({...req.staff,pollUpdates}))
 app.post('/api/staff/logout',(req,res) => {
   run('DELETE FROM sessions WHERE token=?',req.session)
   res.clearCookie('dealer_session',cookie).json({ok:true})
@@ -158,25 +162,26 @@ app.post('/api/staff/password',limiter(12,60*60*1000),(req,res) => {
   res.json({ok:true})
 })
 app.get('/api/staff/team',(req,res) => {
-  res.json(req.staff.role === 'owner' ? listStaff() : all('SELECT id,name,role FROM staff WHERE active=1 ORDER BY name'))
+  res.json(req.staff.role === 'manager' ? listStaff() : all('SELECT id,name,role FROM staff WHERE active=1 ORDER BY name'))
 })
-app.post('/api/staff/team',allow('owner'),(req,res) => {
+app.post('/api/staff/team',allow('manager'),(req,res) => {
   const {name,role,password} = req.body
   const address = email(req.body.email)
   assert(typeof name === 'string' && name.trim() && name.length<=140 && address,'Enter a name and valid email')
   assert(typeof password === 'string' && password.length >= 12 && password.length <= 200,'Use a password of 12 to 200 characters')
   const id = transaction(() => {
-    const saved = insert('staff',{name:name.trim(),email:address,role:choice(...roles)(role),password:hashPassword(password)})
+    const saved = insert('staff',{name:name.trim(),email:address,role:choice(...managedRoles)(role),password:hashPassword(password)})
     audit(req.staff,'create','staff',saved,role)
     return saved
   })
   res.status(201).json({id})
 })
-app.patch('/api/staff/team/:id',allow('owner'),(req,res) => {
+app.patch('/api/staff/team/:id',allow('manager'),(req,res) => {
   const id = idOf(req)
   const user = one('SELECT * FROM staff WHERE id=?',id)
-  assert(user && id !== req.staff.id,'You cannot change your own access here',409)
-  const role = choice(...roles)(req.body.role)
+  assert(user,'Staff account not found',404)
+  assert(managedRoles.includes(user.role),'Only Accountant and Salesperson access can be changed here',403)
+  const role = choice(...managedRoles)(req.body.role)
   const active = req.body.active === 1 ? 1 : 0
   transaction(() => {
     update('staff',id,{role,active})
@@ -282,7 +287,7 @@ app.get('/api/staff/summary/:id',(req,res) => {
 app.get('/api/staff/workspace',(req,res) => {
   const data = Object.fromEntries(Object.entries(permissions).filter(([,access]) => access[0].split(' ').includes(req.staff.role))
     .map(([table]) => [table,visible(table,req.staff).map(row => row.photos ? {...row,photos:JSON.parse(row.photos)} : row)]))
-  res.json({...data,team:req.staff.role === 'owner' ? listStaff() : all('SELECT id,name,role FROM staff WHERE active=1 ORDER BY name'),brand:publicBrand(),smtpReady})
+  res.json({...data,team:req.staff.role === 'manager' ? listStaff() : all('SELECT id,name,role FROM staff WHERE active=1 ORDER BY name'),brand:publicBrand(),smtpReady})
 })
 app.delete('/api/staff/records/instalments/:id',allow('owner','manager','accountant'),(req,res) => {
   removeInstalment(req.staff,idOf(req))
@@ -305,11 +310,12 @@ function save(req,res,id) {
 }
 
 app.use('/api',(req,res) => res.status(404).json({error:'Endpoint not found'}))
-app.use(express.static(publicPath))
-app.get('/',(req,res) => {
+app.get('/admin/',(req,res,next) => req.path.endsWith('/') ? res.redirect(308,'/admin') : next())
+app.get(['/','/admin'],(req,res) => {
   if (!existsSync(join(publicPath,'index.html'))) return res.status(503).send('Build the frontend first with npm run build.')
   res.sendFile(join(publicPath,'index.html'))
 })
+app.use(express.static(publicPath))
 app.use((error,req,res,next) => {
   if (res.headersSent) return next(error)
   const constraint = /constraint failed/i.test(error.message)

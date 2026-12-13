@@ -5,7 +5,7 @@ import { Notice } from './main'
 import { DataTable,relatedLabel } from './staff-record'
 import { currency,roles } from './staff-fields'
 
-export function Reports({data}){
+export function Reports({data,pollUpdates}){
   const [filters,setFilters]=useState({})
   const [result,setResult]=useState(null)
   const [error,setError]=useState('')
@@ -14,10 +14,11 @@ export function Reports({data}){
     let alive=true
     const load=()=>api('/staff/reports?'+query).then(result=>{if(alive){setResult(result);setError('')}}).catch(error=>{if(alive)setError(error.message)})
     load()
-    const events=new EventSource(backend+'/api/events')
-    events.addEventListener('change',load)
-    return ()=>{alive=false;events.close()}
-  },[query])
+    const events=pollUpdates ? null : new EventSource(backend+'/api/events')
+    events?.addEventListener('change',load)
+    const timer=pollUpdates ? setInterval(load,3000) : undefined
+    return ()=>{alive=false;events?.close();clearInterval(timer)}
+  },[query,pollUpdates])
   return <><div className="staff-panel"><div className="report-filters">
     {[['from','From'],['to','To']].map(([key,label])=><label key={key}>{label}<input type="date" value={filters[key]||''} onChange={event=>setFilters({...filters,[key]:event.target.value})}/></label>)}
     {[['vehicle','Vehicle','vehicles'],['salesperson','Salesperson','team'],['supplier','Supplier','suppliers']].map(([key,label,table])=><label key={key}>{label}<select value={filters[key]||''} onChange={event=>setFilters({...filters,[key]:event.target.value})}><option value="">All</option>{data[table]?.map(item=><option key={item.id} value={item.id}>{relatedLabel(data,table,item)}</option>)}</select></label>)}
@@ -40,7 +41,9 @@ export function Audit(){
   useEffect(()=>{api('/staff/audit').then(setRows).catch(error=>setError(error.message))},[])
   return <div className="staff-panel"><Notice error>{error}</Notice><DataTable columns={[['created_at','Date and time (UTC)'],['staff_name','Staff member'],['action','Action'],['entity','Area'],['record_id','Record'],['details','Details']]} rows={rows}/></div>
 }
-export function Team({staff,data,refresh}){
+const canManage = person => ['accountant','sales'].includes(person.role)
+const assignableRoles = Object.entries(roles).filter(([role])=>role==='accountant' || role==='sales')
+export function Team({data,refresh}){
   const [status,setStatus]=useState({})
   const [busy,setBusy]=useState(false)
   async function create(event){
@@ -58,13 +61,14 @@ export function Team({staff,data,refresh}){
   }
   return <><div className="staff-panel"><Notice error>{status.error}</Notice><Notice>{status.message}</Notice>
     <DataTable columns={[['name','Name'],['email','Email'],['role','Role'],['active','Access']]} rows={data.team} render={(person,key)=>{
-      if(key==='role')return <select aria-label={'Role for '+person.name} value={person.role} disabled={person.id===staff.id} onChange={event=>change(person,{role:event.target.value})}>{Object.entries(roles).map(([role,label])=><option key={role} value={role}>{label}</option>)}</select>
+      if(key==='role' && !canManage(person))return roles[person.role]
+      if(key==='role')return <select aria-label={'Role for '+person.name} value={person.role} onChange={event=>change(person,{role:event.target.value})}>{assignableRoles.map(([role,label])=><option key={role} value={role}>{label}</option>)}</select>
       if(key==='active')return person.active?'Active':'Disabled'
       return person[key]
-    }} action={person=>person.id!==staff.id&&<button className="text-button" onClick={()=>change(person,{active:person.active?0:1})}>{person.active?'Disable':'Enable'}</button>}/>
+    }} action={person=>canManage(person)&&<button className="text-button" onClick={()=>change(person,{active:person.active?0:1})}>{person.active?'Disable':'Enable'}</button>}/>
   </div><form className="staff-panel settings-form" onSubmit={create}><h2>Create staff account</h2>
     <div className="record-fields"><label>Name<input name="name" required maxLength="140"/></label><label>Email<input name="email" type="email" required/></label>
-    <label>Role<select name="role" defaultValue="sales">{Object.entries(roles).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+    <label>Role<select name="role" defaultValue="sales">{assignableRoles.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
     <label>Temporary password<input name="password" type="password" autoComplete="new-password" required minLength="12" maxLength="200"/></label></div>
     <button className="button dark" disabled={busy}>Create staff account</button>
   </form></>
