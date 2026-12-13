@@ -18,7 +18,7 @@
 .motor-public .hero-shade{background:linear-gradient(0deg,#090c11ec 0%,#10151b29 69%),linear-gradient(90deg,#090e1888,transparent 75%);z-index:0;pointer-events:none}
 .motor-public .motor-hero{min-height:clamp(380px,68svh,650px);align-items:end}
 .motor-public .motor-hero .hero-inner{padding:95px 0 65px;position:relative}
-.motor-public .motor-hero h1.hero-brand{font-size:clamp(52px,9.4vw,128px);letter-spacing:-.05em;margin-bottom:18px}
+.motor-public .motor-hero h1.hero-brand{font-size:clamp(36px,6.4vw,78px);letter-spacing:-.05em;margin-bottom:14px}
 .motor-public .hero .auto-gallery img{filter:saturate(.77) brightness(.87);object-position:center 55%}
 .motor-public .page-hero{min-height:clamp(250px,36vh,385px);padding:70px 0 38px}
 .motor-public .page-hero h1{font-size:clamp(43px,6.1vw,82px)}
@@ -81,7 +81,7 @@
   .motor-public .site-header nav{top:58px}
   .motor-public .motor-hero{min-height:clamp(400px,62svh,530px)}
   .motor-public .motor-hero .hero-inner{padding:75px 0 48px}
-  .motor-public .motor-hero h1{font-size:clamp(48px,11vw,64px)}
+  .motor-public .motor-hero h1.hero-brand{font-size:clamp(34px,9vw,52px)}
   .motor-public .page-hero{min-height:218px;padding:50px 0 27px}
   .motor-public .catalogue{padding-block:35px 44px;scroll-margin-top:58px}
   .login-visual{min-height:212px}
