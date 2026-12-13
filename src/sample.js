@@ -3,4 +3,10 @@ export const sampleVehicles = [
   {id: 2,make:'Nissan',model:'Murano',year:2023,mileage:31800,price:329000,condition:'used',status:'available',transmission:'Automatic',fuel:'Petrol',photos:['/cars/hero.jpg','/cars/murano-rear.jpg'],description:'A versatile SUV with a spacious cabin and room for weekend luggage.'},
   {id: 3,make:'McLaren',model:'720S',year:2020,mileage:38400,price:995000,condition:'used',status:'available',transmission:'Automatic',fuel:'Petrol',photos:['/cars/road.jpg','/cars/mclaren-rear.jpg'],description:'A two-seat sports car with an automatic transmission.'},
 ]
-export const publicSettings = {name:'Motorhouse', location:'Gaborone, Botswana', email:'', phone:'', logo:''}
+export const publicSettings = {
+  name:'Motorhouse',
+  location:'Gaborone, Botswana',
+  email:'hello@motorhouse.demo',
+  phone:'+267 71 000 000',
+  logo:'',
+}

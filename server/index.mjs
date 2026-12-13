@@ -359,8 +359,8 @@ function save(req,res,id) {
 }
 
 app.use('/api',(req,res) => res.status(404).json({error:'Endpoint not found'}))
-app.get('/admin/',(req,res,next) => req.path.endsWith('/') ? res.redirect(308,'/admin') : next())
-app.get(['/','/admin'],(req,res) => {
+app.get(['/admin','/admin/'],(req,res) => res.redirect(302,'/#/staff'))
+app.get('/',(req,res) => {
   if (!existsSync(join(publicPath,'index.html'))) return res.status(503).send('Build the frontend first with npm run build.')
   res.sendFile(join(publicPath,'index.html'))
 })

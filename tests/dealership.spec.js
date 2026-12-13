@@ -72,7 +72,7 @@ test('mobile catalogue, filters, details, test-drive enquiry and private consign
 })
 
 test('manager alone provisions staff, scopes sales leads and revokes access',async({page,request,playwright,baseURL})=>{
-  await page.goto('/admin')
+  await page.goto('/#/staff')
   await signIn(request,'owner')
   expect((await request.post('/api/staff/team',{data:{name:'Unauthorised'}})).status()).toBe(403)
   await page.getByLabel('Email address').fill('manager@motorhouse.demo')
@@ -167,7 +167,7 @@ test('purchase receipt, quote, stock sync, deposits, instalments, profit and exp
 
 test('public screens stay responsive and demo role signs into staff on mobile',async({page,request})=>{
   await page.setViewportSize({width:320,height:740})
-  await page.goto('/admin')
+  await page.goto('/#/staff')
   await page.getByLabel('Email address').fill('sales@motorhouse.demo')
   await page.getByLabel('Password',{exact:true}).fill(demoPasswords.sales)
   await page.getByRole('button',{name:'Sign in',exact:true}).click()
@@ -180,19 +180,26 @@ test('public screens stay responsive and demo role signs into staff on mobile',a
   await expect(page.getByRole('heading',{name:'Showroom'})).toBeVisible()
   expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await page.getByRole('button',{name:'Sign out'}).click()
-  await expect(page.getByRole('heading',{name:'Staff sign in'})).toBeVisible()
+  await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible()
   const publicData=await (await request.get('/api/catalogue')).json()
   expect(publicData.vehicles.every(item=>!Object.hasOwn(item,'vin')&&!Object.hasOwn(item,'purchase_price'))).toBe(true)
 })
 
-test('about, contact, carousel and admin URL work from public navigation',async({page,request})=>{
+test('about, contact, carousel and sign-in portal work from public navigation',async({page,request})=>{
   await page.goto('/')
   await expect(page.locator('.motor-hero .auto-gallery img')).toHaveCount(2)
+  await expect(page.getByRole('heading',{name:/Motorhouse showroom/i})).toBeVisible()
+  await expect(page.getByText('Live inventory')).toBeVisible()
   const nav=page.getByRole('navigation',{name:'Main navigation'})
   await nav.getByRole('link',{name:'About'}).click()
   await expect(page.getByRole('heading',{name:'About us',exact:true})).toBeVisible()
   await nav.getByRole('link',{name:'Contact'}).click()
   await expect(page.getByRole('heading',{name:'Contact us',exact:true})).toBeVisible()
+  await expect(page.getByRole('heading',{name:'Visit or message the team'})).toBeVisible()
+  await expect(page.getByText('Showroom hours',{exact:true})).toBeVisible()
+  const contact=page.getByRole('region',{name:'Contact details'})
+  await expect(contact.getByRole('link',{name:'+267 71 000 000'})).toBeVisible()
+  await expect(contact.getByRole('link',{name:'hello@motorhouse.demo'})).toBeVisible()
   await page.getByLabel('Full name').fill('Contact Browser')
   await page.getByLabel('Email',{exact:true}).fill('contact-tester@example.com')
   await page.getByLabel('Message',{exact:true}).fill('I would like to arrange a visit.')
@@ -201,11 +208,11 @@ test('about, contact, carousel and admin URL work from public navigation',async(
   await signIn(request,'manager')
   const {leads}=await (await request.get('/api/staff/workspace')).json()
   expect(leads.find(item=>item.email==='contact-tester@example.com')).toMatchObject({kind:'contact',message:'I would like to arrange a visit.'})
-  const link=nav.getByRole('link',{name:'Staff sign in'})
-  await expect(link).toHaveAttribute('href','/admin')
+  const link=nav.getByRole('link',{name:'Sign in',exact:true})
+  await expect(link).toHaveAttribute('href','#/staff')
   await link.click()
-  await expect(page).toHaveURL(/\/admin$/)
-  await expect(page.getByRole('heading',{name:'Staff sign in',exact:true})).toBeVisible()
+  await expect(page).toHaveURL(/#\/staff$/)
+  await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible()
 })
 
 test('hero and card galleries autoplay with distinct images and reduced-motion support',async({page})=>{
@@ -238,7 +245,7 @@ test('hero and card galleries autoplay with distinct images and reduced-motion s
 })
 
 test('admin vehicle form blocks invalid data in the browser and at the API',async({page,request})=>{
-  await page.goto('/admin')
+  await page.goto('/#/staff')
   await page.getByLabel('Email address').fill('manager@motorhouse.demo')
   await page.getByLabel('Password',{exact:true}).fill(demoPasswords.manager)
   await page.getByRole('button',{name:'Show password'}).click()
@@ -275,7 +282,7 @@ test('owner can create update and delete showroom stock live',async({page,reques
       const catalogue=await (await request.get('/api/catalogue')).json()
       return catalogue.vehicles.find(item=>item.id===created)?.price
     }).toBe(21000000)
-    await page.goto('/admin')
+    await page.goto('/#/staff')
     await page.getByLabel('Email address').fill('owner@motorhouse.demo')
     await page.getByLabel('Password',{exact:true}).fill(demoPasswords.owner)
     await page.getByRole('button',{name:'Sign in',exact:true}).click()
@@ -288,7 +295,7 @@ test('owner can create update and delete showroom stock live',async({page,reques
   }finally{await viewer.close()}
 })
 test('manager reviews a seller submission and publishes selected photos live',async({page,request,browser})=>{
-  await page.goto('/admin')
+  await page.goto('/#/staff')
   await page.getByLabel('Email address').fill('manager@motorhouse.demo')
   await page.getByLabel('Password',{exact:true}).fill(demoPasswords.manager)
   await page.getByRole('button',{name:'Sign in',exact:true}).click()

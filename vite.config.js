@@ -3,17 +3,16 @@ import react from '@vitejs/plugin-react'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const previewAdminPage = {
-  name: 'preview-admin-page',
+const previewSignInPage = {
+  name: 'preview-sign-in-page',
   apply: 'build',
   writeBundle({dir}) {
-    const html = readFileSync(join(dir,'index.html'),'utf8')
     mkdirSync(join(dir,'admin'),{recursive:true})
-    writeFileSync(join(dir,'admin','index.html'),html.replace('<head>','<head><base href="../">'))
+    writeFileSync(join(dir,'admin','index.html'),'<!doctype html><meta http-equiv="refresh" content="0;url=../#/staff"><link rel="canonical" href="../#/staff"><script>location.replace("../#/staff")</script>')
   },
 }
 export default defineConfig({
   base: './',
-  plugins: [react(), ...(process.env.VITE_STATIC_PREVIEW === '1' ? [previewAdminPage] : [])],
+  plugins: [react(), ...(process.env.VITE_STATIC_PREVIEW === '1' ? [previewSignInPage] : [])],
   server: { proxy: { '/api': 'http://localhost:4173' } },
 })

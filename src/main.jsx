@@ -4,7 +4,7 @@ import { ArrowRight, ArrowUpRight, Calendar, CarFront, CircleCheck, Fuel, Gauge,
 import gsap from 'gsap'
 import { api, asset, backend, distance, pula, title, vehicleName, watchUpdates } from './api'
 import { publicSettings, sampleVehicles } from './sample'
-import { About, ContactDetails, Footer, Hero, PageHero, showroomLink } from './showroom'
+import { About, ContactPage, Footer, Hero, HomeIntro, PageHero, showroomLink } from './showroom'
 import './style.css'
 import './showroom.css'
 import { AutoGallery } from './gallery'
@@ -15,12 +15,13 @@ const staticPreview = import.meta.env.VITE_STATIC_PREVIEW === '1' || window.loca
 const sampleCatalogue = sampleVehicles.map(item => ({...item,price:item.price*100}))
 const currentRoute = () => {
   const hash = window.location.hash.slice(1)
-  if (hash === '/sell') return '/showroom/list-your-car'
+  if (hash === '/sell' || hash === '/sign-in') return hash === '/sell' ? '/showroom/list-your-car' : '/staff'
   if (hash === 'browse') return '/showroom'
-  return hash || (window.location.pathname.replace(/\/$/,'').endsWith('/admin') ? '/staff' : '/')
+  if (!hash && window.location.pathname.replace(/\/$/,'').endsWith('/admin')) return '/staff'
+  return hash || '/'
 }
 const listingFormRoute = '/showroom/list-your-car'
-const staffLink = staticPreview ? '#/staff' : '/admin'
+const staffLink = '#/staff'
 const today = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Gaborone',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
 const initialFilters = {make:'',model:'',year:'',price:'',mileage:'',condition:''}
 
@@ -28,7 +29,7 @@ export function Notice({error,children}) {
   return children ? <p className={'notice '+(error ? 'error' : 'success')} role={error ? 'alert' : 'status'}>{children}</p> : null
 }
 export function Brand({brand,light=false}) {
-  return <a className={'brand '+(light ? 'light' : '')} href={window.location.pathname === '/admin' ? '/' : '#/'} aria-label={brand.name+' home'}>
+  return <a className={'brand '+(light ? 'light' : '')} href="#/" aria-label={brand.name+' home'}>
     {brand.logo ? <img src={asset(brand.logo)} alt="" /> : <img className="demo-mark" src={asset('/motorhouse-mark.png')} alt=""/>}
     <span>{brand.name}<small>Motor dealership</small></span>
   </a>
@@ -142,11 +143,11 @@ function App() {
         <a href="#/showroom" aria-current={(showroom || listingForm) ? 'page' : undefined}>Showroom</a>
         <a href="#/about" aria-current={route==='/about' ? 'page' : undefined}>About</a>
         <a href="#/contact" aria-current={route==='/contact' ? 'page' : undefined}>Contact</a>
-        {!staticPreview && <a href={staffLink} className="portal-link">Staff sign in <ArrowUpRight size={15}/></a>}
+        <a href={staffLink} className="portal-link" aria-current={route.startsWith('/staff') ? 'page' : undefined}>Sign in</a>
       </nav>
     </div></header>
     <main id="main-content" tabIndex={-1} ref={main}>
-      {home && <Hero/>}
+      {home && <><Hero/><HomeIntro brand={brand}/></>}
       {showroom && <PageHero heading="Showroom" section="showroom"/>}
       {showroom && <section className="catalogue shell" id="browse" aria-label="Showroom vehicles">
         <div className="section-heading"><h2>Browse vehicles</h2><div className="showroom-actions"><span>{mode === 'loading' ? 'Loading vehicles' : filtered.length+' '+(filtered.length===1 ? 'vehicle' : 'vehicles')}</span><a className="button outline" href={'#'+listingFormRoute}>Submit a vehicle <ArrowUpRight size={15}/></a></div></div>
@@ -166,8 +167,8 @@ function App() {
       {activeRecord && <VehicleDetail key={activeRecord.id} vehicle={activeRecord} mode={mode} onRequest={kind=>openForm(kind,activeRecord)}/>}
       {route === '/about' && <About brand={brand}/>}
       {listingForm && <section className="shell listing-form" id="list-your-car" tabIndex={-1} aria-label="Submit a vehicle"><div><h2>Submit a vehicle</h2><p className="listing-copy">Send photos and details. The Manager reviews the request and publishes approved cars to the showroom in real time.</p><a className="back-link" href={showroomLink}>Back to showroom</a></div><RequestForm kind="valuation" mode={mode} inline/></section>}
-      {route === '/contact' && <><PageHero heading="Contact us" section="contact"/><section className="shell sell-page contact-page"><div><h2>Get in touch</h2><ContactDetails brand={brand}/></div><RequestForm kind="contact" mode={mode} inline/></section></>}
-      {staticPreview && route.startsWith('/staff') ? <section className="shell empty"><h1>Staff sign in</h1><ComingSoon/><a href={showroomLink}>Browse showroom <ArrowRight size={16}/></a></section> : !publicPage && !activeRecord && <div className="shell empty"><h1>{mode === 'loading' ? 'Loading vehicle' : 'Listing unavailable'}</h1><a href={showroomLink}>Back to showroom <ArrowRight size={16}/></a></div>}
+      {route === '/contact' && <ContactPage brand={brand} form={<RequestForm kind="contact" mode={mode} inline/>}/>}
+      {staticPreview && route.startsWith('/staff') ? <section className="shell empty"><h1>Sign in</h1><p className="coming-soon">Staff sign-in is available on the live dealership site.</p><a href={showroomLink}>Browse showroom <ArrowRight size={16}/></a></section> : !publicPage && !activeRecord && <div className="shell empty"><h1>{mode === 'loading' ? 'Loading vehicle' : 'Listing unavailable'}</h1><a href={showroomLink}>Back to showroom <ArrowRight size={16}/></a></div>}
     </main>
     <Footer brand={brand} staffLink={staffLink} brandElement={<Brand brand={brand} light/>}/>
     {form && <RequestDialog form={form} close={closeForm} mode={mode}/>}
