@@ -1,5 +1,5 @@
 import { useSupabase } from './supabase'
-import { supabaseApi, watchSupabase } from './supabase-api'
+import { supabaseApi, watchSupabase, supabaseDownloadDocument, supabaseExportReport } from './supabase-api'
 
 export const backend = import.meta.env.VITE_API_BASE || ''
 
@@ -29,6 +29,19 @@ export const asset = path => {
   return import.meta.env.BASE_URL + path.replace(/^\//, '')
 }
 export const vehicleName = record => record ? [record.year, record.make, record.model].join(' ') : ''
+
+export async function downloadDocument(type, id) {
+  if (useSupabase) return supabaseDownloadDocument(type, id)
+  const response = await fetch(backend + '/api/staff/documents/' + type + '/' + id, { credentials: 'same-origin' })
+  if (!response.ok) throw new Error('Unable to download document')
+  return response.blob()
+}
+
+export async function exportReport(format, filters) {
+  if (useSupabase) return supabaseExportReport(format, filters)
+  const query = new URLSearchParams({ ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value)), format }).toString()
+  window.location.href = backend + '/api/staff/reports?' + query
+}
 
 export function watchUpdates(path, refresh, unauthorized) {
   if (useSupabase) return watchSupabase(refresh, unauthorized)

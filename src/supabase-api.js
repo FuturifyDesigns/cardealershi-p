@@ -1,4 +1,5 @@
 import { supabase, storagePublicUrl, supabaseUrl } from './supabase'
+import { workbook } from './workbook.js'
 
 const fail = (message, status = 400) => {
   throw Object.assign(new Error(message), { status })
@@ -146,21 +147,32 @@ async function reminders() {
   return data || []
 }
 
+async function staffOffice(path, options = {}) {
+  const { data: { session } } = await supabase.auth.getSession()
+  if (!session) fail('Sign in required', 401)
+  const response = await fetch(`${supabaseUrl}/functions/v1/staff-office${path}`, {
+    ...options,
+    headers: {
+      Authorization: `Bearer ${session.access_token}`,
+      apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
+      ...options.headers,
+    },
+  })
+  return response
+}
+
 async function saveRecord(table, id, body) {
   await currentStaff()
   const payload = { ...body }
-  if (payload.photos && Array.isArray(payload.photos)) payload.photos = payload.photos
   if (payload.vin) payload.vin = String(payload.vin).toUpperCase()
-  if (id) {
-    const { error } = await supabase.from(table).update(payload).eq('id', id)
-    if (error) fail(error.message, 400)
-    await supabase.rpc('write_audit', { p_action: 'update', p_entity: table, p_record_id: id, p_details: payload.status || null })
-    return { id }
-  }
-  const { data, error } = await supabase.from(table).insert(payload).select('id').single()
-  if (error) fail(error.message, 400)
-  await supabase.rpc('write_audit', { p_action: 'create', p_entity: table, p_record_id: data.id, p_details: payload.status || null })
-  return { id: data.id }
+  const response = await staffOffice('/save-record', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ table, id: id ? Number(id) : null, changes: payload }),
+  })
+  const json = await response.json().catch(() => ({}))
+  if (!response.ok) fail(json.error || 'Unable to save record', response.status)
+  return json
 }
 
 async function uploadStaffPhotos(body) {
@@ -201,17 +213,16 @@ async function convertLead(id) {
 
 async function removeVehicle(id) {
   await currentStaff()
-  const { error } = await supabase.from('vehicles').delete().eq('id', id)
+  const { data, error } = await supabase.rpc('remove_dealership_vehicle', { p_id: Number(id) })
   if (error) fail(error.message, 400)
-  await supabase.rpc('write_audit', { p_action: 'delete', p_entity: 'vehicles', p_record_id: Number(id), p_details: null })
-  return { ok: true }
+  return data || { ok: true }
 }
 
 async function removeInstalment(id) {
   await currentStaff()
-  const { error } = await supabase.from('instalments').delete().eq('id', id)
+  const { data, error } = await supabase.rpc('remove_dealership_instalment', { p_id: Number(id) })
   if (error) fail(error.message, 400)
-  return { ok: true }
+  return data || { ok: true }
 }
 
 async function dealSummary(id) {
@@ -307,17 +318,70 @@ async function auditLog() {
   return data || []
 }
 
-async function reports() {
-  await currentStaff()
-  return {
-    rows: [],
-    monthly: [],
-    stock: [],
-    movement: [],
-    engagement: [],
-    interactionActivity: [],
-    totals: { revenue: 0, acquisition: 0, vehicleExpenses: 0, profit: 0, overhead: 0, net: 0 },
+function reportFilters(path) {
+  const qs = path.includes('?') ? path.split('?')[1] : ''
+  const params = new URLSearchParams(qs)
+  const filters = {}
+  for (const key of ['from', 'to', 'vehicle', 'salesperson', 'supplier']) {
+    const value = params.get(key)
+    if (value) filters[key] = value
   }
+  return { filters, format: params.get('format') }
+}
+
+async function reports(path) {
+  await currentStaff()
+  const { filters, format } = reportFilters(path)
+  if (filters.from && filters.to && filters.from > filters.to) fail('The end date must follow the start date')
+  const { data, error } = await supabase.rpc('dealership_report', { p_filters: filters })
+  if (error) fail(error.message, 500)
+  if (format === 'xlsx') return data
+  if (format === 'pdf') {
+    const query = new URLSearchParams({ ...filters, format: 'pdf' }).toString()
+    const response = await staffOffice('/reports?' + query)
+    if (!response.ok) {
+      const json = await response.json().catch(() => ({}))
+      fail(json.error || 'Unable to export report', response.status)
+    }
+    return response.blob()
+  }
+  return data
+}
+
+export async function supabaseDownloadDocument(type, id) {
+  const response = await staffOffice(`/documents/${type}/${id}`)
+  if (!response.ok) {
+    const json = await response.json().catch(() => ({}))
+    fail(json.error || 'Unable to download document', response.status)
+  }
+  return response.blob()
+}
+
+export async function supabaseExportReport(format, filters, filename) {
+  await currentStaff()
+  if (format === 'xlsx') {
+    const { data, error } = await supabase.rpc('dealership_report', { p_filters: filters })
+    if (error) fail(error.message, 500)
+    const bytes = workbook(data)
+    downloadBlob(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), filename || 'dealership-report.xlsx')
+    return
+  }
+  const query = new URLSearchParams({ ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v)), format }).toString()
+  const response = await staffOffice('/reports?' + query)
+  if (!response.ok) {
+    const json = await response.json().catch(() => ({}))
+    fail(json.error || 'Unable to export report', response.status)
+  }
+  downloadBlob(await response.blob(), filename || 'dealership-report.pdf')
+}
+
+function downloadBlob(blob, name) {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  link.click()
+  URL.revokeObjectURL(url)
 }
 
 export async function supabaseApi(path, options = {}) {
@@ -337,7 +401,7 @@ export async function supabaseApi(path, options = {}) {
   if (path === '/staff/password' && method === 'POST') return changePassword(body)
   if (path === '/staff/team' && method === 'POST') return createTeam(body)
   if (path === '/staff/audit' && method === 'GET') return auditLog()
-  if (path.startsWith('/staff/reports')) return reports()
+  if (path.startsWith('/staff/reports')) return reports(path)
   if (path.startsWith('/staff/summary/') && method === 'GET') return dealSummary(path.split('/').pop())
   if (path.startsWith('/staff/convert-lead/') && method === 'POST') return convertLead(path.split('/').pop())
   if (path.startsWith('/staff/seller-requests/') && path.endsWith('/review') && method === 'POST') {

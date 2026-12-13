@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react'
 import { Download,X } from 'lucide-react'
-import { api,asset,backend,pula,title,vehicleName } from './api'
+import { api,asset,downloadDocument,pula,title,vehicleName } from './api'
 import { Notice } from './main'
 import { isSellerRequest,modules,currency } from './staff-fields'
 
@@ -27,9 +27,20 @@ export function DataTable({columns,rows,render=(row,key)=>row[key]??'—',action
     {rows.map((row,index)=><tr key={row.id??index}>{columns.map(([key])=><td key={key}>{render(row,key)}</td>)}{action&&<td>{action(row)}</td>}</tr>)}
   </tbody></table></div>
 }
-const documentLink=(type,id)=>backend+'/api/staff/documents/'+type+'/'+id
 function Document({type,id,children}){
-  return <a className="button outline document" href={documentLink(type,id)}><Download size={15}/>{children}</a>
+  async function save(event){
+    event.preventDefault()
+    try{
+      const blob=await downloadDocument(type,id)
+      const url=URL.createObjectURL(blob)
+      const link=document.createElement('a')
+      link.href=url
+      link.download=(type+'-'+id+'.pdf').toLowerCase()
+      link.click()
+      URL.revokeObjectURL(url)
+    }catch(error){window.alert(error.message)}
+  }
+  return <button type="button" className="button outline document" onClick={save}><Download size={15}/>{children}</button>
 }
 export function RecordDialog({section,record,staff,data,close,changed,open}){
   const info=modules[section]
