@@ -9,7 +9,7 @@ import { api, asset, backend, distance, pula, title, vehicleName, watchUpdates }
 import { useSupabase } from './supabase'
 import { currentRoute, hrefFor, isAdminRoute, onRouteChange } from './routes'
 import { publicSettings, sampleVehicles } from './sample'
-import { About, ContactPage, Footer, Hero, HomeIntro, PageHero, listingLink, showroomLink } from './showroom'
+import { About, ContactPage, Footer, Hero, HomeIntro, PageHero, WhatsAppFloat, listingLink, showroomLink } from './showroom'
 import './style.css'
 import './showroom.css'
 import { AutoGallery } from './gallery'
@@ -157,7 +157,7 @@ function App() {
       </nav>
     </div></header>
     <main id="main-content" tabIndex={-1} ref={main}>
-      {home && <><Hero brand={brand}/><HomeIntro/></>}
+      {home && <><Hero brand={brand}/><HomeIntro brand={brand}/></>}
       {showroom && <PageHero heading="Showroom" section="showroom"/>}
       {showroom && <section className="catalogue shell" id="browse" aria-label="Showroom vehicles">
         <div className="section-heading"><h2>Browse vehicles</h2><div className="showroom-actions"><span>{mode === 'loading' ? 'Loading vehicles' : filtered.length+' '+(filtered.length===1 ? 'vehicle' : 'vehicles')}</span><a className="button outline" href={listingLink}>Submit a vehicle <ArrowUpRight size={15}/></a></div></div>
@@ -181,6 +181,7 @@ function App() {
       {!publicPage && !activeRecord && !isAdminRoute(route) && <div className="shell empty"><h1>{mode === 'loading' ? 'Loading vehicle' : 'Listing unavailable'}</h1><a href={showroomLink}>Back to showroom <ArrowRight size={16}/></a></div>}
     </main>
     <Footer brand={brand} brandElement={<Brand brand={brand} light/>}/>
+    <WhatsAppFloat brand={brand}/>
     {form && <RequestDialog form={form} close={closeForm} mode={mode}/>}
   </div>
 }

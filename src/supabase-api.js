@@ -1,5 +1,6 @@
 import { supabase, storagePublicUrl, supabaseUrl } from './supabase'
 import { workbook } from './workbook.js'
+import { withBrandDefaults } from './sample'
 
 const fail = (message, status = 400) => {
   throw Object.assign(new Error(message), { status })
@@ -25,7 +26,9 @@ async function currentStaff() {
 async function brandSettings() {
   const { data, error } = await supabase.from('settings').select('value').eq('key', 'brand').maybeSingle()
   if (error) fail(error.message, 500)
-  try { return JSON.parse(data?.value || '{}') } catch { return {} }
+  const value = data?.value
+  if (value && typeof value === 'object') return value
+  try { return JSON.parse(value || '{}') } catch { return {} }
 }
 
 async function uploadFiles(files, folder) {
@@ -54,13 +57,7 @@ async function catalogue() {
   if (error) fail(error.message, 500)
   return {
     vehicles: (vehicles || []).map(row => ({ ...row, photos: asPhotos(row.photos) })),
-    brand: {
-      name: brand.name || 'SANTA MOTORS',
-      location: brand.location || '',
-      email: brand.email || '',
-      phone: brand.phone || '',
-      logo: brand.logo || '/santa-motors-logo.png',
-    },
+    brand: withBrandDefaults(brand),
     demo: true,
     pollUpdates: true,
   }
@@ -144,7 +141,7 @@ async function workspace() {
   }
   const { data: team } = await supabase.from('staff').select('id,name,role,email,active').order('name')
   result.team = team || []
-  ;[result.brand,result.documentFormats] = await Promise.all([brandSettings(),exportFormats()])
+  ;[result.brand,result.documentFormats] = await Promise.all([brandSettings().then(withBrandDefaults),exportFormats()])
   result.smtpReady = false
   return result
 }
@@ -266,7 +263,9 @@ async function dealSummary(id) {
 
 async function updateBrand(body) {
   await currentStaff()
+  const current = await brandSettings()
   const value = JSON.stringify({
+    ...current,
     name: body.name || 'SANTA MOTORS',
     location: body.location || '',
     email: body.email || '',

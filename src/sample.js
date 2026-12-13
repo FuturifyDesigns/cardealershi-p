@@ -5,8 +5,26 @@ export const sampleVehicles = [
 ]
 export const publicSettings = {
   name:'SANTA MOTORS',
-  location:'Gaborone, Botswana',
-  email:'hello@santamotors.demo',
-  phone:'+267 71 000 000',
-  logo:'/santa-motors-transparent.png',
+  location:'Mogoditshane Road, Gaborone, Botswana',
+  email:'santamotors1@gmail.com',
+  phone:'+267 74 244 840',
+  logo:'/santa-motors-logo.png',
+  facebook:'https://www.facebook.com/santamotors1/',
+  tiktok:'https://www.tiktok.com/@santamotors1',
+  whatsapp:'https://wa.me/26774244840',
+}
+
+export function withBrandDefaults(brand = {}) {
+  return {
+    ...publicSettings,
+    ...brand,
+    name: brand.name || publicSettings.name,
+    location: brand.location || publicSettings.location,
+    email: brand.email || publicSettings.email,
+    phone: brand.phone || publicSettings.phone,
+    logo: brand.logo || publicSettings.logo,
+    facebook: brand.facebook || publicSettings.facebook,
+    tiktok: brand.tiktok || publicSettings.tiktok,
+    whatsapp: brand.whatsapp || publicSettings.whatsapp,
+  }
 }
