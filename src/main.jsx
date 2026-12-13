@@ -28,7 +28,7 @@ function App() {
   const [route,setRoute] = useState(currentRoute)
   const [brand,setBrand] = useState(publicSettings)
   const [vehicles,setVehicles] = useState([])
-  const [mode,setMode] = useState('loading')
+  const [mode,setMode] = useState(staticPreview ? 'preview' : 'loading')
   const [menu,setMenu] = useState(false)
   const [form,setForm] = useState(null)
   const [filters,setFilters] = useState(initialFilters)
@@ -45,13 +45,14 @@ function App() {
   }
 
   useEffect(() => {
+    if (staticPreview) return
     let active = true
     async function refresh() {
       try {
         const data = await api('/catalogue')
         if (active) { setBrand(data.brand); setVehicles(data.vehicles); setMode(data.demo ? 'demo' : 'live') }
       } catch {
-        if (active) setMode(mode => staticPreview ? 'preview' : 'offline')
+        if (active) setMode('offline')
       }
     }
     refresh()
@@ -79,7 +80,7 @@ function App() {
     return () => context.revert()
   },[route])
 
-  if (route.startsWith('/staff')) return <Suspense fallback={<div className="waiting">Loading staff portal…</div>}><Staff brand={brand}/></Suspense>
+  if (!staticPreview && route.startsWith('/staff')) return <Suspense fallback={<div className="waiting">Loading staff portal…</div>}><Staff brand={brand}/></Suspense>
 
   const records = mode === 'preview' ? sampleCatalogue : vehicles
   const activeRecord = records.find(item => '/vehicle/'+item.id === route)
@@ -104,7 +105,7 @@ function App() {
       <nav aria-label="Main navigation" className={menu ? 'open' : ''}>
         <a href="#/" aria-current={route==='/' ? 'page' : undefined}>Home</a>
         <a href="#browse">Inventory</a><a href="#/sell">Sell your car</a>
-        <a href="#/staff" className="portal-link">Staff portal <ArrowUpRight size={15}/></a>
+        {!staticPreview && <a href="#/staff" className="portal-link">Staff portal <ArrowUpRight size={15}/></a>}
       </nav>
     </div></header>
     <main id="main-content" tabIndex={-1} ref={main}>
@@ -137,7 +138,7 @@ function App() {
       {route === '/sell' && <section className="shell sell-page"><div className="sell-copy"><span className="overline">SELL YOUR CAR</span><h1>Let’s talk about<br/>your vehicle.</h1><p>Send your vehicle’s details and photos. Our team will review your submission and contact you to discuss the next step.</p><ul><li><ShieldCheck/> Submissions are reviewed before publication.</li><li><CircleCheck/> Choose a valuation or ask about consignment.</li></ul></div><RequestForm kind="valuation" mode={mode} inline/></section>}
       {!home && !activeRecord && route !== '/sell' && <div className="shell empty"><h1>{mode === 'loading' ? 'Loading vehicle…' : 'Listing unavailable'}</h1><a href="#browse">Back to inventory <ArrowRight size={16}/></a></div>}
     </main>
-    <footer className="site-footer"><div className="shell"><Brand brand={brand} light/><div><a href="#browse">Inventory</a><a href="#/sell">Sell your car</a><a href="#/staff">Staff portal</a></div><span>{brand.location}{brand.email && <> · <a href={'mailto:'+brand.email}>{brand.email}</a></>}</span></div></footer>
+    <footer className="site-footer"><div className="shell"><Brand brand={brand} light/><div><a href="#browse">Inventory</a><a href="#/sell">Sell your car</a>{!staticPreview && <a href="#/staff">Staff portal</a>}</div><span>{brand.location}{brand.email && <> · <a href={'mailto:'+brand.email}>{brand.email}</a></>}</span></div></footer>
     {form && <RequestDialog form={form} close={closeForm} mode={mode}/>}
   </>
 }

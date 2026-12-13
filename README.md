@@ -38,7 +38,7 @@ The app makes online database backups with photo files into BACKUP_DIR, keeping 
 
 A domain and provisioned mailboxes are required for branded mail. Configure MX, SPF, DKIM and DMARC using the selected provider's settings. Then set the SMTP environment variables for personalised outbound email and customer instalment reminders. Dashboard reminders work with the database alone. Email reminders attempt delivery when an unpaid instalment is within three days and the customer has an email address. Customer payment information stays in staff views and authorised PDF exports. Ownership handover includes the repo, server environment access, live database and media backup, domain/mail provider access, and production owner credentials delivered privately.
 
-A static visual preview build can be produced with VITE_STATIC_PREVIEW=1. It uses sample vehicles and requires the full server for staff and enquiry workflows.
+The GitHub Pages workflow publishes a static showroom preview from main using VITE_STATIC_PREVIEW=1. The preview uses sample listings. Staff login and enquiry submissions require the hosted Node.js app.
 
 ## Verification
 
