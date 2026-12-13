@@ -7,10 +7,10 @@ import { HeroGallery } from './gallery'
 export const showroomLink = hrefFor('/showroom')
 export const listingLink = hrefFor('/contact')+'#list-your-car'
 
-const models = [
-  {name:'Toyota Hilux',style:'Double-cab pickup',image:'/santa/hilux.jpg',description:'A practical option for work, towing and weekends outside town.'},
-  {name:'Mercedes-Benz C-Class',style:'Executive sedan',image:'/santa/mercedes.jpg',description:'A comfortable sedan for weekday commutes and longer drives.'},
-  {name:'BMW 3 Series',style:'Sport sedan',image:'/santa/bmw.jpg',description:'A compact executive sedan with an emphasis on driving feel.'},
+const services = [
+  {title:'Explore the showroom',image:'/editorial/showroom-floor.jpg',description:'Browse current listings, compare vehicle details and enquire about a car that interests you.',href:showroomLink,action:'See available vehicles'},
+  {title:'Plan a viewing',image:'/santa/contact-team.jpg',description:'Ask the Santa Motors team about a listing or arrange a time to see a vehicle in person.',href:hrefFor('/contact'),action:'Contact Santa Motors'},
+  {title:'Sell your vehicle',image:'/santa/valuation.jpg',description:'Send your vehicle details and photos for a valuation or to discuss selling on consignment.',href:listingLink,action:'Submit a vehicle'},
 ]
 
 export function Hero({brand}){
@@ -21,7 +21,7 @@ export function Hero({brand}){
       <div className="santa-hero-copy">
         <span className="santa-location"><MapPin size={14}/> {brand.location || 'Gaborone, Botswana'}</span>
         <h1 className="hero-brand">{brand.name}</h1>
-        <p className="hero-lead">Find the right car for your next drive, from everyday pickups to executive sedans.</p>
+        <p className="hero-lead">Vehicle sales, viewings and consignment.</p>
         <div className="hero-actions">
           <a className="button accent" href={showroomLink}>Browse showroom <ArrowRight size={19}/></a>
           <a className="button outline light" href={hrefFor('/contact')}>Contact us <ArrowUpRight size={17}/></a>
@@ -32,14 +32,15 @@ export function Hero({brand}){
 }
 
 export function HomeIntro(){
-  return <section className="shell santa-models" aria-labelledby="santa-models-heading">
-    <div className="santa-section-heading">
-      <div><h2 id="santa-models-heading">Find your kind of drive</h2><p>Model examples for buyers in Botswana. Check the showroom for current stock.</p></div>
-      <a className="text-button" href={showroomLink}>See available vehicles <ArrowUpRight size={16}/></a>
-    </div>
-    <div className="santa-model-grid">{models.map(model=><article className="santa-model-card" key={model.name}>
-      <img src={asset(model.image)} alt={'Illustration of a '+model.name} loading="eager" decoding="async"/>
-      <div><span>{model.style}</span><h3>{model.name}</h3><p>{model.description}</p></div>
+  return <section className="shell santa-services" aria-labelledby="santa-services-heading">
+    <h2 id="santa-services-heading">What we do</h2>
+    <div className="santa-service-grid">{services.map(service=><article className="santa-service-card" key={service.title}>
+      <img src={asset(service.image)} alt="" loading="eager" decoding="async"/>
+      <div>
+        <h3>{service.title}</h3>
+        <p>{service.description}</p>
+        <a className="text-button" href={service.href}>{service.action} <ArrowUpRight size={16} aria-hidden="true"/></a>
+      </div>
     </article>)}</div>
   </section>
 }
