@@ -8,13 +8,12 @@ export const showroomLink = hrefFor('/showroom')
 export const listingLink = hrefFor('/contact')+'#list-your-car'
 
 export function Hero({brand,availableCount=0,loading=false}){
-  const countLabel=loading ? 'Loading live stock…' : availableCount===1 ? '1 vehicle ready' : availableCount+' vehicles ready'
   return <section className="hero motor-hero" aria-label={brand.name + ' showroom'}>
     <HeroGallery section="home" priority/>
     <div className="hero-shade"/>
     <div className="shell hero-inner">
-      <p className="hero-kicker">{brand.location} · <span className="hero-count">{countLabel}</span></p>
-      <h1>Find your<br/>next drive<span>.</span></h1>
+      <img className="hero-logo" src={asset(brand.logo || '/santa-motors-logo.png')} alt=""/>
+      <h1 className="hero-brand">SANTA<br/>MOTORS</h1>
       <p className="hero-lead">Prepared stock, transparent listings, and a team on hand for viewings, finance questions, and consignments.</p>
       <div className="hero-actions">
         <a className="button accent" href={showroomLink}>Browse vehicles <ArrowRight size={19}/></a>

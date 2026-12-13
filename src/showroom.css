@@ -83,8 +83,8 @@
   .motor-public .home-card{transition:transform .28s ease,box-shadow .28s ease,border-color .28s ease}
   .motor-public .home-card:hover{transform:translateY(-4px);border-color:#a4b38a;box-shadow:0 14px 36px #0008}
 }
-.motor-public .motor-hero .hero-kicker{margin:0 0 12px;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#d5ee8c}
-.motor-public .motor-hero .hero-count{color:#f4f7fb}
+.motor-public .motor-hero .hero-logo{display:block;height:clamp(72px,12vw,128px);width:auto;max-width:min(420px,88vw);object-fit:contain;background:#fff;padding:8px 14px;border-radius:8px;margin:0 0 18px}
+.motor-public .motor-hero .hero-brand{font-size:clamp(52px,10vw,132px);font-weight:820;line-height:.86;letter-spacing:-.055em;text-transform:uppercase;margin:0 0 18px;max-width:none}
 .motor-public .motor-hero .hero-lead{max-width:38ch;margin:0 0 24px;font-size:clamp(15px,1.7vw,18px);line-height:1.5;color:#c5cad4}
 .motor-public .motor-hero .hero-actions{display:flex;flex-wrap:wrap;gap:12px}
 .motor-public .button.outline.light{border-color:#ffffff55;color:#f6f7fb;background:transparent}

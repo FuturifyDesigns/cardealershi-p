@@ -101,7 +101,7 @@ function App() {
     const mobile = window.matchMedia('(pointer:coarse)').matches
     const context = gsap.context(() => {
       if (route === '/') {
-        gsap.from('.motor-hero .hero-kicker', { y: 18, opacity: 0, duration: 0.55, ease: 'power2.out' })
+        gsap.from('.motor-hero .hero-logo', { y: 18, opacity: 0, duration: 0.55, ease: 'power2.out' })
         gsap.from('.motor-hero h1', { y: mobile ? 36 : 64, opacity: 0, duration: 0.9, ease: 'power3.out', delay: 0.08 })
         gsap.from('.motor-hero .hero-lead', { y: 20, opacity: 0, duration: 0.55, delay: 0.2, ease: 'power2.out' })
         gsap.from('.motor-hero .hero-actions > *', { y: 26, opacity: 0, duration: 0.5, stagger: 0.11, delay: 0.32, ease: 'power2.out' })
