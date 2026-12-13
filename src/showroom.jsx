@@ -5,35 +5,63 @@ import { hrefFor } from './routes'
 import { HeroGallery } from './gallery'
 
 export const showroomLink = hrefFor('/showroom')
+const listingLink = hrefFor('/showroom/list-your-car')
 
-export function Hero(){
+export function Hero({brand,availableCount=0}){
+  const countLabel=availableCount===1 ? '1 vehicle ready' : availableCount+' vehicles ready'
   return <section className="hero motor-hero" aria-label="Motorhouse showroom">
     <HeroGallery section="home" priority/>
     <div className="hero-shade"/>
     <div className="shell hero-inner">
-      <h1 data-enter>Find your<br/>next drive<span>.</span></h1>
-      <div className="hero-actions" data-enter><a className="button accent" href={showroomLink}>Browse vehicles <ArrowRight size={19}/></a></div>
+      <p className="hero-kicker">{brand.location} · <span className="hero-count">{countLabel}</span></p>
+      <h1>Find your<br/>next drive<span>.</span></h1>
+      <p className="hero-lead">Prepared stock, transparent listings, and a team on hand for viewings, finance questions, and consignments.</p>
+      <div className="hero-actions">
+        <a className="button accent" href={showroomLink}>Browse vehicles <ArrowRight size={19}/></a>
+        <a className="button outline light" href={listingLink}>Submit your car <ArrowUpRight size={17}/></a>
+      </div>
     </div>
   </section>
 }
 
-export function HomeIntro({brand}){
-  return <section className="shell home-intro" aria-label={'About '+brand.name}>
-    <div data-enter>
-      <p className="overline">{brand.location}</p>
-      <h2>{brand.name} showroom</h2>
-      <p>Browse available stock, arrange a viewing or test drive, and speak with the team about financing or trading in your current car.</p>
-      <div className="home-intro-actions">
-        <a className="button outline" href={showroomLink}>View the showroom <ArrowUpRight size={17}/></a>
-        <a className="text-button" href={hrefFor('/contact')}>Contact the team <ArrowRight size={15}/></a>
+export function HomeIntro({brand,availableCount=0,loading}){
+  return <>
+    <section className="shell home-stats" aria-label="Showroom highlights">
+      <div className="home-stat"><strong>{loading ? '—' : availableCount}</strong><span>Available now</span><small>Updates live when stock is approved</small></div>
+      <div className="home-stat"><strong>Same day</strong><span>Enquiry follow-up</span><small>Test drives & reservations from each listing</small></div>
+      <div className="home-stat"><strong>Mon–Sat</strong><span>Showroom hours</span><small>08:00–17:00 weekdays · 09:00–13:00 Saturday</small></div>
+      <div className="home-stat"><strong>Photos</strong><span>Upload only</span><small>Seller submissions reviewed before listing</small></div>
+    </section>
+    <section className="shell home-intro" aria-label={'About '+brand.name}>
+      <div className="home-intro-copy">
+        <p className="overline">{brand.location}</p>
+        <h2>{brand.name} showroom</h2>
+        <p className="home-lead">A single place to explore verified stock, book a viewing, request a test drive, or send your vehicle for consignment. Every public listing is backed by the team’s review workflow—not scraped links or stale ads.</p>
+        <div className="home-contact-chips">
+          {brand.phone && <a href={'tel:'+brand.phone.replace(/\s+/g,'')}><Phone size={16}/>{brand.phone}</a>}
+          {brand.email && <a href={'mailto:'+brand.email}><Mail size={16}/>{brand.email}</a>}
+          <span><Clock3 size={16}/> Mon–Fri 08:00–17:00</span>
+        </div>
+        <div className="home-intro-actions">
+          <a className="button outline" href={showroomLink}>View the showroom <ArrowUpRight size={17}/></a>
+          <a className="text-button" href={hrefFor('/contact')}>Contact the team <ArrowRight size={15}/></a>
+        </div>
       </div>
-    </div>
-    <ul className="home-points" data-enter>
-      <li><strong>Live inventory</strong><span>Listings update as vehicles are approved for the floor.</span></li>
-      <li><strong>Viewings on request</strong><span>Book a visit or test drive from any vehicle page.</span></li>
-      <li><strong>Sell through the showroom</strong><span>Submit your car with photos for review and listing.</span></li>
-    </ul>
-  </section>
+      <ul className="home-points">
+        <li className="home-point"><strong>Live inventory</strong><span>The showroom refreshes when Owner or Manager approves stock or publishes a submission.</span></li>
+        <li className="home-point"><strong>Viewings on request</strong><span>Open a vehicle page to enquire, reserve, or book a test drive with preferred dates.</span></li>
+        <li className="home-point"><strong>Sell through the showroom</strong><span>Upload photos and details under Submit a vehicle—no separate sell page, no image URLs.</span></li>
+      </ul>
+    </section>
+    <section className="shell home-steps" aria-label="How it works">
+      <h2 className="home-steps-title">How buying or selling works</h2>
+      <ol className="home-steps-list">
+        <li className="home-step"><span>01</span><div><strong>Browse or submit</strong><p>Explore available cars or send your vehicle with photos for review.</p></div></li>
+        <li className="home-step"><span>02</span><div><strong>Speak with the team</strong><p>We confirm availability, arrange viewings, and talk finance or trade-in options.</p></div></li>
+        <li className="home-step"><span>03</span><div><strong>Drive away</strong><p>Reserved and sold vehicles leave the live showroom immediately for other buyers.</p></div></li>
+      </ol>
+    </section>
+  </>
 }
 
 export function PageHero({heading,section}){
@@ -78,13 +106,14 @@ export function ContactDetails({brand,detailed=false}){
     {brand.email && <a href={'mailto:'+brand.email}><Mail size={18}/> {brand.email}</a>}
   </address>
 }
+
 export function Footer({brand,brandElement}){
   return <footer className="site-footer">
     <div className="shell footer-grid">
       <div className="footer-brand">{brandElement}<ContactDetails brand={brand}/></div>
-      <div className="footer-nav"><strong>Explore</strong><a href={showroomLink}>Showroom</a><a href={hrefFor('/about')}>About us</a></div>
+      <div className="footer-nav"><strong>Explore</strong><a href={showroomLink}>Showroom <ArrowUpRight size={14}/></a><a href={hrefFor('/about')}>About us <ArrowUpRight size={14}/></a><a href={listingLink}>Submit a vehicle <ArrowUpRight size={14}/></a></div>
       <div className="footer-nav"><strong>Get in touch</strong><a href={hrefFor('/contact')}>Contact us <ArrowUpRight size={14}/></a></div>
     </div>
-    <div className="shell footer-bottom"><span>© {new Date().getFullYear()} {brand.name}</span><a href="https://futurifydesigns.com">Futurify Designs <ArrowUpRight size={13}/></a></div>
+    <div className="shell footer-bottom"><span>© {new Date().getFullYear()} {brand.name}</span><a href="https://futurifydesigns.com" rel="noopener noreferrer">Futurify Designs</a></div>
   </footer>
 }

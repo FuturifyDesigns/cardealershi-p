@@ -2,6 +2,9 @@ import React, { useEffect, useRef, useState, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowRight, ArrowUpRight, Calendar, CarFront, CircleCheck, Fuel, Gauge, MapPin, Menu, Settings2, X } from 'lucide-react'
 import gsap from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
+
+gsap.registerPlugin(ScrollTrigger)
 import { api, asset, backend, distance, pula, title, vehicleName, watchUpdates } from './api'
 import { useSupabase } from './supabase'
 import { currentRoute, hrefFor, isAdminRoute, onRouteChange } from './routes'
@@ -93,21 +96,53 @@ function App() {
       target?.scrollIntoView()
     }
   },[route,mode])
+
   useEffect(() => {
     if (!main.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const mobile = window.matchMedia('(pointer:coarse)').matches
     const context = gsap.context(() => {
-      gsap.from('[data-enter]', {
-        opacity:0,y:mobile ? 11 : 22,duration:mobile ? .38 : .62,ease:'power2.out',
-        stagger:mobile ? .05 : .08,clearProps:'opacity,transform',
-      })
-    },main)
+      if (route === '/') {
+        gsap.from('.motor-hero .hero-kicker', { y: 18, opacity: 0, duration: 0.55, ease: 'power2.out' })
+        gsap.from('.motor-hero h1', { y: mobile ? 36 : 64, opacity: 0, duration: 0.9, ease: 'power3.out', delay: 0.08 })
+        gsap.from('.motor-hero .hero-lead', { y: 20, opacity: 0, duration: 0.55, delay: 0.2, ease: 'power2.out' })
+        gsap.from('.motor-hero .hero-actions > *', { y: 26, opacity: 0, duration: 0.5, stagger: 0.11, delay: 0.32, ease: 'power2.out' })
+        gsap.utils.toArray('.home-stat').forEach((el, index) => {
+          gsap.from(el, {
+            scrollTrigger: { trigger: el, start: 'top 92%', once: true },
+            y: 32, opacity: 0, duration: 0.62, delay: index * 0.06, ease: 'power2.out',
+          })
+        })
+        gsap.from('.home-intro-copy', {
+          scrollTrigger: { trigger: '.home-intro', start: 'top 86%', once: true },
+          x: mobile ? 0 : -28, y: mobile ? 18 : 0, opacity: 0, duration: 0.72, ease: 'power2.out',
+        })
+        gsap.from('.home-point', {
+          scrollTrigger: { trigger: '.home-points', start: 'top 88%', once: true },
+          x: 22, opacity: 0, stagger: 0.11, duration: 0.52, ease: 'power2.out',
+        })
+        gsap.from('.home-steps-title', {
+          scrollTrigger: { trigger: '.home-steps', start: 'top 88%', once: true },
+          y: 24, opacity: 0, duration: 0.55,
+        })
+        gsap.from('.home-step', {
+          scrollTrigger: { trigger: '.home-steps-list', start: 'top 90%', once: true },
+          y: 28, opacity: 0, stagger: 0.1, duration: 0.58, ease: 'power2.out',
+        })
+      } else {
+        gsap.from('[data-enter]', {
+          opacity: 0, y: mobile ? 11 : 22, duration: mobile ? .38 : .62, ease: 'power2.out',
+          stagger: mobile ? .05 : .08, clearProps: 'opacity,transform',
+        })
+      }
+    }, main)
     return () => context.revert()
-  },[route])
+  }, [route, mode, vehicles])
 
   if (!staticPreview && isAdminRoute(route)) return <Suspense fallback={<div className="waiting">Loading staff portal…</div>}><Staff brand={brand}/></Suspense>
 
   const records = mode === 'preview' ? sampleCatalogue : vehicles
+  const availableCount = records.filter(item => item.status === 'available').length
+  const catalogueLoading = !staticPreview && mode === 'loading'
   const activeRecord = records.find(item => '/vehicle/'+item.id === route)
   const home = route === '/'
   const listingForm = route === listingFormRoute
@@ -137,7 +172,7 @@ function App() {
       </nav>
     </div></header>
     <main id="main-content" tabIndex={-1} ref={main}>
-      {home && <><Hero/><HomeIntro brand={brand}/></>}
+      {home && <><Hero brand={brand} availableCount={availableCount}/><HomeIntro brand={brand} availableCount={availableCount} loading={catalogueLoading}/></>}
       {showroom && <PageHero heading="Showroom" section="showroom"/>}
       {showroom && <section className="catalogue shell" id="browse" aria-label="Showroom vehicles">
         <div className="section-heading"><h2>Browse vehicles</h2><div className="showroom-actions"><span>{mode === 'loading' ? 'Loading vehicles' : filtered.length+' '+(filtered.length===1 ? 'vehicle' : 'vehicles')}</span><a className="button outline" href={hrefFor(listingFormRoute)}>Submit a vehicle <ArrowUpRight size={15}/></a></div></div>
