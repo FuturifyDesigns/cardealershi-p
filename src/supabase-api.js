@@ -55,11 +55,11 @@ async function catalogue() {
   return {
     vehicles: (vehicles || []).map(row => ({ ...row, photos: asPhotos(row.photos) })),
     brand: {
-      name: brand.name || 'Motorhouse',
+      name: brand.name || 'SANTA MOTORS',
       location: brand.location || '',
       email: brand.email || '',
       phone: brand.phone || '',
-      logo: brand.logo || '',
+      logo: brand.logo || '/santa-motors-logo.png',
     },
     demo: true,
     pollUpdates: true,
@@ -257,7 +257,7 @@ async function dealSummary(id) {
 async function updateBrand(body) {
   await currentStaff()
   const value = JSON.stringify({
-    name: body.name || 'Motorhouse',
+    name: body.name || 'SANTA MOTORS',
     location: body.location || '',
     email: body.email || '',
     phone: body.phone || '',

@@ -97,7 +97,7 @@ function StaffApp({brand}) {
   const rows=(data[table]||[]).filter(item=>sellerQueue ? isSellerRequest(item.kind) : table!=='leads' || !['owner','manager'].includes(staff.role) || !isSellerRequest(item.kind))
   const open=(section,record)=>setEditor({section,record})
   async function changed(message='Changes saved'){await refresh();setEditor(null);setToast(message)}
-  const workspaceBrand=data.brand||{name:'Motorhouse',location:'',email:'',phone:'',logo:''}
+  const workspaceBrand=data.brand||{name:'SANTA MOTORS',location:'',email:'',phone:'',logo:'/santa-motors-logo.png'}
   return <div className="staff-app">
     <aside className={'staff-sidebar '+(drawer?'open':'')}><Brand brand={workspaceBrand} light/><nav aria-label="Staff navigation">
       {tabs.map(([key,label,Icon])=><a href={hrefFor('/admin/'+key)} key={key} aria-current={active===key?'page':undefined}><Icon size={17}/><span>{label}</span>{key==='reminders'&&reminders.length>0&&<b>{reminders.length}</b>}</a>)}

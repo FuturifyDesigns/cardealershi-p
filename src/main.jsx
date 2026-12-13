@@ -27,8 +27,7 @@ export function Notice({error,children}) {
 }
 export function Brand({brand,light=false}) {
   return <a className={'brand '+(light ? 'light' : '')} href={hrefFor('/')} aria-label={brand.name+' home'}>
-    {brand.logo ? <img src={asset(brand.logo)} alt="" /> : <img className="demo-mark" src={asset('/motorhouse-mark.png')} alt=""/>}
-    <span>{brand.name}<small>Motor dealership</small></span>
+    <img className="brand-logo" src={asset(brand.logo || '/santa-motors-logo.png')} alt={brand.name}/>
   </a>
 }
 

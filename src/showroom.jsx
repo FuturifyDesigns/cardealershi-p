@@ -9,7 +9,7 @@ const listingLink = hrefFor('/showroom/list-your-car')
 
 export function Hero({brand,availableCount=0,loading=false}){
   const countLabel=loading ? 'Loading live stock…' : availableCount===1 ? '1 vehicle ready' : availableCount+' vehicles ready'
-  return <section className="hero motor-hero" aria-label="Motorhouse showroom">
+  return <section className="hero motor-hero" aria-label={brand.name + ' showroom'}>
     <HeroGallery section="home" priority/>
     <div className="hero-shade"/>
     <div className="shell hero-inner">
@@ -27,10 +27,10 @@ export function Hero({brand,availableCount=0,loading=false}){
 export function HomeIntro({brand,availableCount=0,loading}){
   return <>
     <section className="shell home-stats" aria-label="Showroom highlights">
-      <div className="home-stat"><strong>{loading ? '—' : availableCount}</strong><span>Available now</span><small>Updates live when stock is approved</small></div>
-      <div className="home-stat"><strong>Same day</strong><span>Enquiry follow-up</span><small>Test drives & reservations from each listing</small></div>
-      <div className="home-stat"><strong>Mon–Sat</strong><span>Showroom hours</span><small>08:00–17:00 weekdays · 09:00–13:00 Saturday</small></div>
-      <div className="home-stat"><strong>Photos</strong><span>Upload only</span><small>Seller submissions reviewed before listing</small></div>
+      <div className="home-stat home-card"><strong>{loading ? '—' : availableCount}</strong><span>Available now</span><small>Updates live when stock is approved</small></div>
+      <div className="home-stat home-card"><strong>Same day</strong><span>Enquiry follow-up</span><small>Test drives & reservations from each listing</small></div>
+      <div className="home-stat home-card"><strong>Mon–Sat</strong><span>Showroom hours</span><small>08:00–17:00 weekdays · 09:00–13:00 Saturday</small></div>
+      <div className="home-stat home-card"><strong>Photos</strong><span>Upload only</span><small>Seller submissions reviewed before listing</small></div>
     </section>
     <section className="shell home-intro" aria-label={'About '+brand.name}>
       <div className="home-intro-copy">
@@ -48,17 +48,17 @@ export function HomeIntro({brand,availableCount=0,loading}){
         </div>
       </div>
       <ul className="home-points">
-        <li className="home-point"><strong>Live inventory</strong><span>The showroom refreshes when Owner or Manager approves stock or publishes a submission.</span></li>
-        <li className="home-point"><strong>Viewings on request</strong><span>Open a vehicle page to enquire, reserve, or book a test drive with preferred dates.</span></li>
-        <li className="home-point"><strong>Sell through the showroom</strong><span>Upload photos and details under Submit a vehicle—no separate sell page, no image URLs.</span></li>
+        <li className="home-point home-card"><strong>Live inventory</strong><span>The showroom refreshes when Owner or Manager approves stock or publishes a submission.</span></li>
+        <li className="home-point home-card"><strong>Viewings on request</strong><span>Open a vehicle page to enquire, reserve, or book a test drive with preferred dates.</span></li>
+        <li className="home-point home-card"><strong>Sell through the showroom</strong><span>Upload photos and details under Submit a vehicle—no separate sell page, no image URLs.</span></li>
       </ul>
     </section>
     <section className="shell home-steps" aria-label="How it works">
       <h2 className="home-steps-title">How buying or selling works</h2>
       <ol className="home-steps-list">
-        <li className="home-step"><span>01</span><div><strong>Browse or submit</strong><p>Explore available cars or send your vehicle with photos for review.</p></div></li>
-        <li className="home-step"><span>02</span><div><strong>Speak with the team</strong><p>We confirm availability, arrange viewings, and talk finance or trade-in options.</p></div></li>
-        <li className="home-step"><span>03</span><div><strong>Drive away</strong><p>Reserved and sold vehicles leave the live showroom immediately for other buyers.</p></div></li>
+        <li className="home-step home-card"><span>01</span><div><strong>Browse or submit</strong><p>Explore available cars or send your vehicle with photos for review.</p></div></li>
+        <li className="home-step home-card"><span>02</span><div><strong>Speak with the team</strong><p>We confirm availability, arrange viewings, and talk finance or trade-in options.</p></div></li>
+        <li className="home-step home-card"><span>03</span><div><strong>Drive away</strong><p>Reserved and sold vehicles leave the live showroom immediately for other buyers.</p></div></li>
       </ol>
     </section>
   </>
@@ -74,7 +74,7 @@ export function PageHero({heading,section}){
 export function About({brand}){
   return <>
     <PageHero heading="About us" section="about"/>
-    <section className="shell editorial" aria-label="About Motorhouse">
+    <section className="shell editorial" aria-label={'About ' + brand.name}>
       <div><h2>Prepared stock, clear process.</h2><p>{brand.name} prepares vehicles for viewing in {brand.location}. The showroom is updated as stock is approved, so buyers see what is actually available.</p><a href={showroomLink} className="button outline">Open the showroom <ArrowUpRight size={17}/></a></div>
       <img src={asset('/cars/hero.jpg')} alt="Silver SUV parked against a wooded hillside" loading="eager" decoding="async" fetchPriority="high"/>
     </section>
