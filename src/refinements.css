@@ -6,7 +6,7 @@
 .motor-public{--green:#e9eef4;--ink:#f3f5f8;--line:#323842;--muted:#aeb6c0}
 .motor-public .shell{width:min(1180px,calc(100% - 88px))}
 .motor-public .brand,.brand{letter-spacing:.085em}
-.brand img.brand-logo,.brand img.demo-mark{width:auto;height:52px;max-width:min(220px,52vw);object-fit:contain}
+.brand img.brand-logo,.brand img.demo-mark{width:auto;height:52px;max-width:min(220px,52vw);object-fit:contain;background:#fff;padding:4px 8px;border-radius:4px}
 .motor-public .brand{font-size:19px}
 .motor-public .site-header{background:#11161cde;border-color:#e4efff20}
 .motor-public .header-inner{min-height:68px}

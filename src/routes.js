@@ -64,8 +64,8 @@ function onClick(event) {
     ? (url.pathname.slice(appBase.length) || '/')
     : url.pathname
   event.preventDefault()
-  const next = hrefFor(normalize(routePath)) + url.search
-  const current = window.location.pathname + window.location.search
+  const next = hrefFor(normalize(routePath)) + url.search + url.hash
+  const current = window.location.pathname + window.location.search + window.location.hash
   if (next !== current) history.pushState(null, '', next)
   notify()
 }

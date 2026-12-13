@@ -9,7 +9,7 @@ import { api, asset, backend, distance, pula, title, vehicleName, watchUpdates }
 import { useSupabase } from './supabase'
 import { currentRoute, hrefFor, isAdminRoute, onRouteChange } from './routes'
 import { publicSettings, sampleVehicles } from './sample'
-import { About, ContactPage, Footer, Hero, HomeIntro, PageHero, showroomLink } from './showroom'
+import { About, ContactPage, Footer, Hero, HomeIntro, PageHero, listingLink, showroomLink } from './showroom'
 import './style.css'
 import './showroom.css'
 import { AutoGallery } from './gallery'
@@ -86,13 +86,13 @@ function App() {
     setRoute(next)
     setMenu(false)
     setForm(null)
-    if(next!==listingFormRoute)window.scrollTo(0,0)
+    if(next!==listingFormRoute && !(next==='/contact' && window.location.hash==='#list-your-car'))window.scrollTo(0,0)
   }),[])
   useEffect(() => {
-    if(route===listingFormRoute && mode!=='loading'){
+    if((route===listingFormRoute || (route==='/contact' && window.location.hash==='#list-your-car')) && mode!=='loading'){
       const target=document.getElementById('list-your-car')
       target?.focus({preventScroll:true})
-      target?.scrollIntoView()
+      target?.scrollIntoView({behavior:'smooth',block:'start'})
     }
   },[route,mode])
 
@@ -174,7 +174,7 @@ function App() {
       {home && <><Hero brand={brand} availableCount={availableCount} loading={catalogueLoading}/><HomeIntro brand={brand} availableCount={availableCount} loading={catalogueLoading}/></>}
       {showroom && <PageHero heading="Showroom" section="showroom"/>}
       {showroom && <section className="catalogue shell" id="browse" aria-label="Showroom vehicles">
-        <div className="section-heading"><h2>Browse vehicles</h2><div className="showroom-actions"><span>{mode === 'loading' ? 'Loading vehicles' : filtered.length+' '+(filtered.length===1 ? 'vehicle' : 'vehicles')}</span><a className="button outline" href={hrefFor(listingFormRoute)}>Submit a vehicle <ArrowUpRight size={15}/></a></div></div>
+        <div className="section-heading"><h2>Browse vehicles</h2><div className="showroom-actions"><span>{mode === 'loading' ? 'Loading vehicles' : filtered.length+' '+(filtered.length===1 ? 'vehicle' : 'vehicles')}</span><a className="button outline" href={listingLink}>Submit a vehicle <ArrowUpRight size={15}/></a></div></div>
         {['preview','demo','offline'].includes(mode) && <p className="mode-note">{mode === 'preview' ? 'Showroom preview · Sample vehicles' : mode === 'offline' ? 'The showroom connection is unavailable. Please check again shortly.' : 'Demo showroom · Sample vehicles and test enquiries.'}</p>}
         <div className="filter-bar" aria-label="Showroom filters">
           {[
@@ -191,7 +191,7 @@ function App() {
       {activeRecord && <VehicleDetail key={activeRecord.id} vehicle={activeRecord} mode={mode} onRequest={kind=>openForm(kind,activeRecord)}/>}
       {route === '/about' && <About brand={brand}/>}
       {listingForm && <section className="shell listing-form" id="list-your-car" tabIndex={-1} aria-label="Submit a vehicle"><div><h2>Submit a vehicle</h2><p className="listing-copy">Send photos and details. The Manager reviews the request and publishes approved cars to the showroom in real time.</p><a className="back-link" href={showroomLink}>Back to showroom</a></div><RequestForm kind="valuation" mode={mode} inline/></section>}
-      {route === '/contact' && <ContactPage brand={brand} form={<RequestForm kind="contact" mode={mode} inline/>}/>}
+      {route === '/contact' && <ContactPage brand={brand} form={<RequestForm kind="contact" mode={mode} inline/>} listingForm={<RequestForm kind="valuation" mode={mode} inline/>}/>}
       {!publicPage && !activeRecord && !isAdminRoute(route) && <div className="shell empty"><h1>{mode === 'loading' ? 'Loading vehicle' : 'Listing unavailable'}</h1><a href={showroomLink}>Back to showroom <ArrowRight size={16}/></a></div>}
     </main>
     <Footer brand={brand} brandElement={<Brand brand={brand} light/>}/>

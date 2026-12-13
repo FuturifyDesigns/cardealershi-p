@@ -109,6 +109,7 @@
 .contact-meta svg{flex:none;margin-top:2px;color:var(--green)}
 .contact-meta strong{display:block;color:#f3f5f8;margin-bottom:3px;font-size:13px;letter-spacing:.04em;text-transform:uppercase}
 .contact-page .contact-details{margin-top:0}
+.contact-listing{border-top:1px solid var(--line);padding-top:48px}
 .motor-public .site-footer{background:#08090b;color:#d5d8e0;border-top:1px solid var(--line)}
 .motor-public .site-footer>.footer-grid{display:grid;grid-template-columns:1.35fr 1fr .9fr;gap:25px;padding-block:52px;align-items:start}
 .motor-public .site-footer>.shell>div{display:grid;gap:12px}

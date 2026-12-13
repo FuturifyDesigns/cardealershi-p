@@ -5,7 +5,7 @@ import { hrefFor } from './routes'
 import { HeroGallery } from './gallery'
 
 export const showroomLink = hrefFor('/showroom')
-const listingLink = hrefFor('/showroom/list-your-car')
+export const listingLink = hrefFor('/contact')+'#list-your-car'
 
 export function Hero({brand,availableCount=0,loading=false}){
   const countLabel=loading ? 'Loading live stock…' : availableCount===1 ? '1 vehicle ready' : availableCount+' vehicles ready'
@@ -48,9 +48,9 @@ export function HomeIntro({brand,availableCount=0,loading}){
         </div>
       </div>
       <ul className="home-points">
-        <li className="home-point home-card"><strong>Live inventory</strong><span>The showroom refreshes when Owner or Manager approves stock or publishes a submission.</span></li>
-        <li className="home-point home-card"><strong>Viewings on request</strong><span>Open a vehicle page to enquire, reserve, or book a test drive with preferred dates.</span></li>
-        <li className="home-point home-card"><strong>Sell through the showroom</strong><span>Upload photos and details under Submit a vehicle—no separate sell page, no image URLs.</span></li>
+        <li className="home-point home-card"><strong>Live inventory</strong><span>What you see in the showroom is what we have on the floor right now—updated as cars arrive and leave.</span></li>
+        <li className="home-point home-card"><strong>Viewings on request</strong><span>Open any listing to ask a question, book a viewing, or request a test drive at a time that suits you.</span></li>
+        <li className="home-point home-card"><strong>Sell your car</strong><span>Send us photos and details of your vehicle. We review it and, if it is a fit, list it in the showroom for you.</span></li>
       </ul>
     </section>
     <section className="shell home-steps" aria-label="How it works">
@@ -81,7 +81,7 @@ export function About({brand}){
   </>
 }
 
-export function ContactPage({brand,form}){
+export function ContactPage({brand,form,listingForm}){
   return <>
     <PageHero heading="Contact us" section="contact"/>
     <section className="shell sell-page contact-page" aria-label="Contact details">
@@ -95,6 +95,13 @@ export function ContactPage({brand,form}){
         </ul>
       </div>
       {form}
+    </section>
+    <section className="shell listing-form contact-listing" id="list-your-car" tabIndex={-1} aria-label="Submit a vehicle">
+      <div>
+        <h2>Submit a vehicle</h2>
+        <p className="listing-copy">Send photos and details for consignment or a valuation. The Manager reviews the request and publishes approved cars to the showroom.</p>
+      </div>
+      {listingForm}
     </section>
   </>
 }
