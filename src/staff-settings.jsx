@@ -23,10 +23,10 @@ export function Reports({data,pollUpdates}){
   return <><div className="staff-panel"><div className="report-filters">
     {[['from','From'],['to','To']].map(([key,label])=><label key={key}>{label}<input type="date" value={filters[key]||''} onChange={event=>setFilters({...filters,[key]:event.target.value})}/></label>)}
     {[['vehicle','Vehicle','vehicles'],['salesperson','Salesperson','team'],['supplier','Supplier','suppliers']].map(([key,label,table])=><label key={key}>{label}<select value={filters[key]||''} onChange={event=>setFilters({...filters,[key]:event.target.value})}><option value="">All</option>{data[table]?.map(item=><option key={item.id} value={item.id}>{relatedLabel(data,table,item)}</option>)}</select></label>)}
-    </div><div className="record-actions">{[['pdf','PDF'],['xlsx','Excel']].map(([format,label])=>
+    </div><div className="record-actions">{[['pdf','PDF'],['docx','Word'],['xlsx','Excel']].filter(([format])=>format!=='docx'||data.documentFormats?.includes('docx')).map(([format,label])=>
       useSupabase
         ? <button key={format} type="button" className="button outline" onClick={()=>exportReport(format,filters).catch(error=>setError(error.message))}><Download size={16}/> Export {label}</button>
-        : <a key={format} className="button outline" href={backend+'/api/staff/reports?'+query+'&format='+format}><Download size={16}/> Export {label}</a>
+        : <a key={format} className="button outline" download href={backend+'/api/staff/reports?'+query+'&format='+format}><Download size={16}/> Export {label}</a>
     )}</div></div>
     <Notice error>{error}</Notice>{result&&<>
     <div className="metrics">{[['Revenue','revenue'],['Vehicle costs','acquisition'],['Vehicle expenses','vehicleExpenses'],['Vehicle profit','profit'],['Overhead','overhead'],['Net after overhead','net']].map(([label,key])=><div className="metric" key={key}><span>{label}</span><strong>{pula(result.totals[key])}</strong></div>)}</div>

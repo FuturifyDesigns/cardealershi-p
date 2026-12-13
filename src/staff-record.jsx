@@ -27,23 +27,32 @@ export function DataTable({columns,rows,render=(row,key)=>row[key]??'—',action
     {rows.map((row,index)=><tr key={row.id??index}>{columns.map(([key])=><td key={key}>{render(row,key)}</td>)}{action&&<td>{action(row)}</td>}</tr>)}
   </tbody></table></div>
 }
-function Document({type,id,children}){
-  async function save(event){
-    event.preventDefault()
+function Document({type,id,children,wordEnabled}){
+  const [busy,setBusy]=useState('')
+  const [error,setError]=useState('')
+  async function save(format){
+    setBusy(format);setError('')
     try{
-      const blob=await downloadDocument(type,id)
+      const blob=await downloadDocument(type,id,format)
       const url=URL.createObjectURL(blob)
       const link=document.createElement('a')
       link.href=url
-      link.download=(type+'-'+id+'.pdf').toLowerCase()
+      link.download='santa-motors-'+type+'-'+id+'.'+format
       link.click()
-      URL.revokeObjectURL(url)
-    }catch(error){window.alert(error.message)}
+      setTimeout(()=>URL.revokeObjectURL(url),1000)
+    }catch(error){setError(error.message)}
+    finally{setBusy('')}
   }
-  return <button type="button" className="button outline document" onClick={save}><Download size={15}/>{children}</button>
+  return <div className="document-downloads" role="group" aria-label={children}>
+    <span>{children}</span>
+    {(wordEnabled ? [['pdf','PDF'],['docx','Word']] : [['pdf','PDF']]).map(([format,label])=><button key={format} type="button" className="button outline document" aria-label={children+' '+label} disabled={Boolean(busy)} onClick={()=>save(format)}><Download size={14}/>{busy===format?'Downloading…':label}</button>)}
+    <Notice error>{error}</Notice>
+  </div>
 }
+
 export function RecordDialog({section,record,staff,data,close,changed,open}){
   const info=modules[section]
+  const wordEnabled=data.documentFormats?.includes('docx')
   const dialog=useRef(null)
   const sellerLead=section==='leads' && isSellerRequest(record?.kind)
   const publishDraft=section==='vehicles' && record?.sellerRequest
@@ -167,9 +176,9 @@ export function RecordDialog({section,record,staff,data,close,changed,open}){
           <button type="button" className="button outline" onClick={removeVehicle} disabled={busy}>Delete vehicle</button>}</div>}
     </form>
     {record?.id&&<div className="record-extras">
-      {section==='orders'&&<Document type="purchase-order" id={record.id}>Purchase order</Document>}
-      {section==='payments'&&<Document type="receipt" id={record.id}>Payment receipt</Document>}
-      {section==='deals'&&<DealInfo record={record} summary={summary} staff={staff} open={open}/>}
+      {section==='orders'&&<Document wordEnabled={wordEnabled} type="purchase-order" id={record.id}>Purchase order</Document>}
+      {section==='payments'&&<Document wordEnabled={wordEnabled} type="receipt" id={record.id}>Payment receipt</Document>}
+      {section==='deals'&&<DealInfo wordEnabled={wordEnabled} record={record} summary={summary} staff={staff} open={open}/>}
       {section==='leads'&&!record.customer_id&&<button className="button outline" disabled={busy} onClick={convert}>Create linked customer</button>}
       {['leads','customers'].includes(section)&&staff.role!=='accountant'&&<div className="record-actions">
         <button className="button outline" onClick={()=>open('interactions',{[section==='leads'?'lead_id':'customer_id']:record.id})}>Log interaction</button>
@@ -184,12 +193,12 @@ export function RecordDialog({section,record,staff,data,close,changed,open}){
 function Photos({paths,remove}){
   return paths.length>0&&<div className="editor-photos">{paths.map((path,index)=><div key={path+index}><a href={asset(path)} target="_blank" rel="noreferrer"><img src={asset(path)} alt={'Vehicle photo '+(index+1)}/></a>{remove&&<button className="text-button" type="button" onClick={()=>remove(index)}>Remove</button>}</div>)}</div>
 }
-function DealInfo({record,summary,staff,open}){
-  return <><div className="record-actions"><Document type="quotation" id={record.id}>Quotation</Document>
-    {record.stage==='sold'&&<Document type="sales-contract" id={record.id}>Sales contract</Document>}<Document type="statement" id={record.id}>Payment statement</Document></div>
+function DealInfo({record,summary,staff,open,wordEnabled}){
+  return <><div className="record-actions"><Document wordEnabled={wordEnabled} type="quotation" id={record.id}>Quotation</Document>
+    {record.stage==='sold'&&<Document wordEnabled={wordEnabled} type="sales-contract" id={record.id}>Sales contract</Document>}<Document wordEnabled={wordEnabled} type="statement" id={record.id}>Payment statement</Document></div>
     {summary&&<><div className="balances">{[['Paid','paid'],['Outstanding','balance'],['Overdue','overdue']].map(([label,key])=><span key={key}>{label}<strong>{pula(summary[key])}</strong></span>)}</div>
       <h3>Instalment schedule</h3><DataTable columns={[['due_date','Due date'],['amount','Scheduled'],['remaining','Outstanding'],['status','Status']]} rows={summary.schedule} render={(item,key)=>currency.has(key)?pula(item[key]):item[key]}/>
-      <h3>Payment history</h3><DataTable columns={[['created_at','Recorded'],['amount','Amount'],['kind','Type'],['method','Method']]} rows={summary.payments} render={(item,key)=>key==='amount'?pula(item.amount):item[key]} action={item=><Document type="receipt" id={item.id}>Receipt</Document>}/>
+      <h3>Payment history</h3><DataTable columns={[['created_at','Recorded'],['amount','Amount'],['kind','Type'],['method','Method']]} rows={summary.payments} render={(item,key)=>key==='amount'?pula(item.amount):item[key]} action={item=><Document wordEnabled={wordEnabled} type="receipt" id={item.id}>Receipt</Document>}/>
       {['reserved','sold'].includes(record.stage)&&<div className="record-actions"><button className="button outline" onClick={()=>open('payments',{deal_id:record.id})}>Record payment</button>
         {record.payment_type==='instalment'&&staff.role!=='sales'&&<button className="button outline" onClick={()=>open('instalments',{deal_id:record.id})}>Schedule instalment</button>}</div>}
     </>}

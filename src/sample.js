@@ -8,5 +8,5 @@ export const publicSettings = {
   location:'Gaborone, Botswana',
   email:'hello@santamotors.demo',
   phone:'+267 71 000 000',
-  logo:'/santa-motors-logo.png',
+  logo:'/santa-motors-transparent.png',
 }

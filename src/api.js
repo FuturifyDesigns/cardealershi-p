@@ -23,6 +23,7 @@ export const pula = cents => new Intl.NumberFormat('en-BW', { style: 'currency',
 export const distance = value => new Intl.NumberFormat('en-BW').format(value) + ' km'
 export const title = label => String(label || '').replace(/(^|[-_ ])([a-z])/g, (_, separator, char) => (separator ? ' ' : '') + char.toUpperCase())
 export const asset = path => {
+  if (path === '/santa-motors-logo.png' || path === '/motorhouse-mark.png') path = '/santa-motors-transparent.png'
   if (!path) return import.meta.env.BASE_URL + 'cars/hero.jpg'
   if (/^https?:\/\//i.test(path)) return path
   if (path.startsWith('/api/')) return backend + path
@@ -30,9 +31,9 @@ export const asset = path => {
 }
 export const vehicleName = record => record ? [record.year, record.make, record.model].join(' ') : ''
 
-export async function downloadDocument(type, id) {
-  if (useSupabase) return supabaseDownloadDocument(type, id)
-  const response = await fetch(backend + '/api/staff/documents/' + type + '/' + id, { credentials: 'same-origin' })
+export async function downloadDocument(type, id, format = 'pdf') {
+  if (useSupabase) return supabaseDownloadDocument(type, id, format)
+  const response = await fetch(backend + '/api/staff/documents/' + type + '/' + id + '?format=' + encodeURIComponent(format), { credentials: 'same-origin' })
   if (!response.ok) throw new Error('Unable to download document')
   return response.blob()
 }

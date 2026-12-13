@@ -1,41 +1,62 @@
 import PDFDocument from "npm:pdfkit@0.15.2";
-
-export const money = (value: number) =>
-  "BWP " + (value / 100).toLocaleString("en-BW", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+import * as docx from "npm:docx@9.16.2";
+import { Buffer } from "node:buffer";
+import { buildWord, documentBrand, drawPdf, WORD_MIME } from "./document-layout.mjs";
+import { printLogo } from "./print-logo.mjs";
 
 type Brand = { name?: string; location?: string; email?: string; phone?: string; logo?: string };
 
-export async function buildPdf(title: string, reference: string, lines: [string, unknown][], brand: Brand, generated: string) {
-  const chunks: Uint8Array[] = [];
-  const document = new PDFDocument({ size: "A4", margin: 50, bufferPages: true, info: { Title: title, Author: brand.name || "Motorhouse" } });
-  document.on("data", (chunk: Uint8Array) => chunks.push(chunk));
-  const done = new Promise<Uint8Array>((resolve) => {
-    document.on("end", () => {
-      const total = chunks.reduce((n, c) => n + c.length, 0);
-      const out = new Uint8Array(total);
-      let offset = 0;
-      for (const c of chunks) { out.set(c, offset); offset += c.length; }
-      resolve(out);
+async function resolveLogo(brand: Brand) {
+  const fallback = printLogo(Buffer);
+  const project = Deno.env.get("SUPABASE_URL");
+  if (!brand.logo?.startsWith("https://") || !project) return fallback;
+  try {
+    const url = new URL(brand.logo);
+    if (url.origin !== new URL(project).origin || !url.pathname.startsWith("/storage/v1/object/public/vehicle-photos/brand/")) return fallback;
+    const response = await fetch(url, { signal: AbortSignal.timeout(3000), redirect: "error" });
+    const mime = response.headers.get("content-type");
+    const size = Number(response.headers.get("content-length"));
+    if (!response.ok || size < 1 || size > 5 * 1024 * 1024 || !["image/jpeg", "image/png"].includes(mime || "")) return fallback;
+    const data = Buffer.from(await response.arrayBuffer());
+    const probe = new PDFDocument({ autoFirstPage: false });
+    const { width, height } = probe.openImage(data);
+    const scale = Math.min(156 / width, 88 / height);
+    return {
+      data, type: mime === "image/png" ? "png" : "jpg",
+      transformation: { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) },
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export async function exportDocument(
+  title: string, reference: string, lines: [string, unknown][], settings: Brand,
+  generated: string, format: string, cors: HeadersInit,
+) {
+  const brand = documentBrand(settings);
+  const logo = await resolveLogo(brand);
+  const payload = { title, reference, lines, brand, generated };
+  let bytes: Uint8Array;
+  if (format === "docx") {
+    bytes = await buildWord(docx, { ...payload, logo });
+  } else {
+    const document = new PDFDocument({
+      size: "A4", margin: 50, bufferPages: true, info: { Title: title, Author: brand.name },
     });
-  });
-  document.rect(0, 0, 595, 124).fill("#17231e");
-  document.fillColor("#ffffff").font("Helvetica-Bold").fontSize(21).text(brand.name || "Motorhouse", 50, 42);
-  document.font("Helvetica").fontSize(10).fillColor("#d9e2d8").text([brand.location, brand.email, brand.phone].filter(Boolean).join("   |   "));
-  document.y = 151;
-  document.fillColor("#17231e").fontSize(24).font("Helvetica-Bold").text(title);
-  document.font("Helvetica").fontSize(10).text(reference + "   |   Generated " + generated).moveDown(1.6);
-  for (const [label, value] of lines) {
-    document.font("Helvetica-Bold").fontSize(10).text(label);
-    document.font("Helvetica").fontSize(11).text(String(value ?? "—")).moveDown(0.67);
+    const chunks: Uint8Array[] = [];
+    document.on("data", (chunk: Uint8Array) => chunks.push(chunk));
+    const finished = new Promise<Uint8Array>((resolve, reject) => {
+      document.on("error", reject);
+      document.on("end", () => resolve(Buffer.concat(chunks)));
+    });
+    drawPdf(document, { ...payload, logo: logo.data });
+    document.end();
+    bytes = await finished;
   }
-  const pages = document.bufferedPageRange();
-  for (let page = pages.start; page < pages.start + pages.count; page++) {
-    document.switchToPage(page);
-    const bottom = document.page.margins.bottom;
-    document.page.margins.bottom = 0;
-    document.fontSize(8).fillColor("#57685f").text((brand.name || "Motorhouse") + "  /  " + reference + "  /  " + (page + 1), 50, document.page.height - 35);
-    document.page.margins.bottom = bottom;
-  }
-  document.end();
-  return done;
+  const headers = new Headers(cors);
+  headers.set("Content-Type", format === "docx" ? WORD_MIME : "application/pdf");
+  headers.set("Content-Disposition", "attachment; filename=\"" + reference.toLowerCase() + "." + format + "\"");
+  headers.set("Cache-Control", "private, no-store");
+  return new Response(new Uint8Array(bytes), { headers });
 }

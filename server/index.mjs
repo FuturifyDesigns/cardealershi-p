@@ -8,7 +8,7 @@ import { once } from 'node:events'
 import { all, one, run, insert, update, transaction, audit, digest, random, hashPassword, verifyPassword, settings, today, demo, uploads, saveBackup } from './db.mjs'
 import { assert, validate, fields, email, date, choice, isSellerRequest, catalog, visible, permissions } from './fields.mjs'
 import { dealSummary, saveRecord, removeInstalment, removeVehicle, report, reviewSellerRequest } from './business.mjs'
-import { sendPdf, sendDocument, sendWorkbook, money } from './documents.mjs'
+import { sendDocumentFile, sendDocument, sendWorkbook, money } from './documents.mjs'
 import { refreshReminders, sendEmail, smtpReady } from './reminders.mjs'
 
 const app = express()
@@ -308,7 +308,7 @@ app.get('/api/staff/reports',allow('owner','manager','accountant'),async (req,re
   assert(!filters.from || !filters.to || filters.from<=filters.to,'The end date must follow the start date')
   const data = report(filters)
   if (format === 'xlsx') return sendWorkbook(res,data)
-  if (format === 'pdf') return sendPdf(res,'Dealership report','REPORT-'+today(),[
+  if (format === 'pdf' || format === 'docx') return sendDocumentFile(res,'Dealership report','REPORT-'+today(),[
     ['Sale date range',(filters.from || 'Start')+' to '+(filters.to || 'Today')],
     ['Sales revenue',money(data.totals.revenue)],['Acquisition cost',money(data.totals.acquisition)],
     ['Vehicle expenses',money(data.totals.vehicleExpenses)],['Vehicle profit',money(data.totals.profit)],['Overhead',money(data.totals.overhead)],
@@ -318,10 +318,10 @@ app.get('/api/staff/reports',allow('owner','manager','accountant'),async (req,re
     ...data.movement.map(row => [row.month+' stock movement · '+row.status,row.count]),
     ...data.engagement.map(row => ['Enquiries · '+row.kind+' · '+row.status,row.count]),
     ...data.interactionActivity.map(row => [row.month+' customer interactions',row.count]),
-  ])
+  ],format)
   res.json(data)
 })
-app.get('/api/staff/documents/:type/:id',(req,res) => sendDocument(res,req.staff,req.params.type,idOf(req)))
+app.get('/api/staff/documents/:type/:id',(req,res) => sendDocument(res,req.staff,req.params.type,idOf(req),req.query.format || 'pdf'))
 app.get('/api/staff/summary/:id',(req,res) => {
   const id = idOf(req)
   assert(visible('deals',req.staff,id).length,'Deal not found',404)
@@ -330,7 +330,7 @@ app.get('/api/staff/summary/:id',(req,res) => {
 app.get('/api/staff/workspace',(req,res) => {
   const data = Object.fromEntries(Object.entries(permissions).filter(([,access]) => access[0].split(' ').includes(req.staff.role))
     .map(([table]) => [table,visible(table,req.staff).map(row => row.photos ? {...row,photos:JSON.parse(row.photos)} : row)]))
-  res.json({...data,team:req.staff.role === 'manager' ? listStaff() : all('SELECT id,name,role FROM staff WHERE active=1 ORDER BY name'),brand:publicBrand(),smtpReady})
+  res.json({...data,team:req.staff.role === 'manager' ? listStaff() : all('SELECT id,name,role FROM staff WHERE active=1 ORDER BY name'),brand:publicBrand(),smtpReady,documentFormats:['pdf','docx']})
 })
 app.delete('/api/staff/records/instalments/:id',allow('owner','manager','accountant'),(req,res) => {
   removeInstalment(req.staff,idOf(req))

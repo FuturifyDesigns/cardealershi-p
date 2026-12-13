@@ -2,10 +2,10 @@ import React,{useEffect,useRef,useState} from 'react'
 import {asset} from './api'
 
 export const heroImages={
-  home:['/editorial/home-road.jpg','/editorial/home-night.jpg'],
+  home:['/santa/hero.jpg','/santa/hero-alt.jpg'],
   showroom:['/editorial/showroom-floor.jpg','/editorial/showroom-collection.jpg'],
   about:['/editorial/about-workshop.jpg','/editorial/about-detail.jpg'],
-  contact:['/editorial/contact-arrival.jpg','/editorial/contact-city.jpg'],
+  contact:['/santa/contact.jpg','/santa/contact-team.jpg'],
   staff:['/editorial/staff-garage.jpg','/editorial/staff-drive.jpg'],
 }
 

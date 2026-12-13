@@ -7,60 +7,41 @@ import { HeroGallery } from './gallery'
 export const showroomLink = hrefFor('/showroom')
 export const listingLink = hrefFor('/contact')+'#list-your-car'
 
-export function Hero({brand,availableCount=0,loading=false}){
-  return <section className="hero motor-hero" aria-label={brand.name + ' showroom'}>
+const models = [
+  {name:'Toyota Hilux',style:'Double-cab pickup',image:'/santa/hilux.jpg',description:'A practical option for work, towing and weekends outside town.'},
+  {name:'Mercedes-Benz C-Class',style:'Executive sedan',image:'/santa/mercedes.jpg',description:'A comfortable sedan for weekday commutes and longer drives.'},
+  {name:'BMW 3 Series',style:'Sport sedan',image:'/santa/bmw.jpg',description:'A compact executive sedan with an emphasis on driving feel.'},
+]
+
+export function Hero({brand}){
+  return <section className="hero motor-hero santa-hero" aria-label={brand.name}>
     <HeroGallery section="home" priority/>
     <div className="hero-shade"/>
     <div className="shell hero-inner">
-      <img className="hero-logo" src={asset(brand.logo || '/santa-motors-logo.png')} alt=""/>
-      <h1 className="hero-brand">SANTA<br/>MOTORS</h1>
-      <p className="hero-lead">Prepared stock, transparent listings, and a team on hand for viewings, finance questions, and consignments.</p>
-      <div className="hero-actions">
-        <a className="button accent" href={showroomLink}>Browse vehicles <ArrowRight size={19}/></a>
-        <a className="button outline light" href={listingLink}>Submit your car <ArrowUpRight size={17}/></a>
+      <div className="santa-hero-copy">
+        <span className="santa-location"><MapPin size={14}/> {brand.location || 'Gaborone, Botswana'}</span>
+        <h1 className="hero-brand">{brand.name}</h1>
+        <p className="hero-lead">Find the right car for your next drive, from everyday pickups to executive sedans.</p>
+        <div className="hero-actions">
+          <a className="button accent" href={showroomLink}>Browse showroom <ArrowRight size={19}/></a>
+          <a className="button outline light" href={hrefFor('/contact')}>Contact us <ArrowUpRight size={17}/></a>
+        </div>
       </div>
     </div>
   </section>
 }
 
-export function HomeIntro({brand,availableCount=0,loading}){
-  return <>
-    <section className="shell home-stats" aria-label="Showroom highlights">
-      <div className="home-stat home-card"><strong>{loading ? '—' : availableCount}</strong><span>Available now</span><small>Updates live when stock is approved</small></div>
-      <div className="home-stat home-card"><strong>Same day</strong><span>Enquiry follow-up</span><small>Test drives & reservations from each listing</small></div>
-      <div className="home-stat home-card"><strong>Mon–Sat</strong><span>Showroom hours</span><small>08:00–17:00 weekdays · 09:00–13:00 Saturday</small></div>
-      <div className="home-stat home-card"><strong>Photos</strong><span>Upload only</span><small>Seller submissions reviewed before listing</small></div>
-    </section>
-    <section className="shell home-intro" aria-label={'About '+brand.name}>
-      <div className="home-intro-copy">
-        <p className="overline">{brand.location}</p>
-        <h2>{brand.name} showroom</h2>
-        <p className="home-lead">A single place to explore verified stock, book a viewing, request a test drive, or send your vehicle for consignment. Every public listing is backed by the team’s review workflow—not scraped links or stale ads.</p>
-        <div className="home-contact-chips">
-          {brand.phone && <a href={'tel:'+brand.phone.replace(/\s+/g,'')}><Phone size={16}/>{brand.phone}</a>}
-          {brand.email && <a href={'mailto:'+brand.email}><Mail size={16}/>{brand.email}</a>}
-          <span><Clock3 size={16}/> Mon–Fri 08:00–17:00</span>
-        </div>
-        <div className="home-intro-actions">
-          <a className="button outline" href={showroomLink}>View the showroom <ArrowUpRight size={17}/></a>
-          <a className="text-button" href={hrefFor('/contact')}>Contact the team <ArrowRight size={15}/></a>
-        </div>
-      </div>
-      <ul className="home-points">
-        <li className="home-point home-card"><strong>Live inventory</strong><span>What you see in the showroom is what we have on the floor right now—updated as cars arrive and leave.</span></li>
-        <li className="home-point home-card"><strong>Viewings on request</strong><span>Open any listing to ask a question, book a viewing, or request a test drive at a time that suits you.</span></li>
-        <li className="home-point home-card"><strong>Sell your car</strong><span>Send us photos and details of your vehicle. We review it and, if it is a fit, list it in the showroom for you.</span></li>
-      </ul>
-    </section>
-    <section className="shell home-steps" aria-label="How it works">
-      <h2 className="home-steps-title">How buying or selling works</h2>
-      <ol className="home-steps-list">
-        <li className="home-step home-card"><span>01</span><div><strong>Browse or submit</strong><p>Explore available cars or send your vehicle with photos for review.</p></div></li>
-        <li className="home-step home-card"><span>02</span><div><strong>Speak with the team</strong><p>We confirm availability, arrange viewings, and talk finance or trade-in options.</p></div></li>
-        <li className="home-step home-card"><span>03</span><div><strong>Drive away</strong><p>Reserved and sold vehicles leave the live showroom immediately for other buyers.</p></div></li>
-      </ol>
-    </section>
-  </>
+export function HomeIntro(){
+  return <section className="shell santa-models" aria-labelledby="santa-models-heading">
+    <div className="santa-section-heading">
+      <div><h2 id="santa-models-heading">Find your kind of drive</h2><p>Model examples for buyers in Botswana. Check the showroom for current stock.</p></div>
+      <a className="text-button" href={showroomLink}>See available vehicles <ArrowUpRight size={16}/></a>
+    </div>
+    <div className="santa-model-grid">{models.map(model=><article className="santa-model-card" key={model.name}>
+      <img src={asset(model.image)} alt={'Illustration of a '+model.name} loading="eager" decoding="async"/>
+      <div><span>{model.style}</span><h3>{model.name}</h3><p>{model.description}</p></div>
+    </article>)}</div>
+  </section>
 }
 
 export function PageHero({heading,section}){
@@ -83,24 +64,23 @@ export function About({brand}){
 export function ContactPage({brand,form,listingForm}){
   return <>
     <PageHero heading="Contact us" section="contact"/>
-    <section className="shell sell-page contact-page" aria-label="Contact details">
-      <div>
-        <h2>Visit or message the team</h2>
-        <p className="contact-lead">Ask about a vehicle, book a viewing, or get help with financing. We reply during showroom hours.</p>
+    <section className="shell santa-contact" aria-label="Contact details">
+      <div className="santa-contact-info">
+        <h2>Visit Santa Motors</h2>
         <ContactDetails brand={brand} detailed/>
         <ul className="contact-meta">
-          <li><Clock3 size={18}/><div><strong>Showroom hours</strong><span>Mon–Fri 08:00–17:00 · Sat 09:00–13:00 · Closed Sunday</span></div></li>
-          <li><MapPin size={18}/><div><strong>Appointments</strong><span>Walk-ins are welcome. For test drives, bring a valid licence and book ahead when you can.</span></div></li>
+          <li><Clock3 size={19}/><div><strong>Showroom hours</strong><span>Monday to Friday 08:00–17:00<br/>Saturday 09:00–13:00</span></div></li>
         </ul>
+        {brand.location&&<a className="button outline" href={'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(brand.location)} target="_blank" rel="noreferrer">View map <ArrowUpRight size={16}/></a>}
       </div>
-      {form}
+      <div className="santa-contact-form">{form}</div>
     </section>
-    <section className="shell listing-form contact-listing" id="list-your-car" tabIndex={-1} aria-label="Submit a vehicle">
-      <div>
-        <h2>Submit a vehicle</h2>
-        <p className="listing-copy">Send photos and details for consignment or a valuation. The Manager reviews the request and publishes approved cars to the showroom.</p>
+    <section className="shell santa-contact santa-listing" id="list-your-car" tabIndex={-1} aria-label="Submit a vehicle">
+      <div className="santa-listing-intro">
+        <img src={asset('/santa/valuation.jpg')} alt="A dealership adviser reviewing a vehicle" loading="eager" decoding="async"/>
+        <div><h2>Sell your vehicle</h2><p>Send details and photos for a valuation or consignment review.</p></div>
       </div>
-      {listingForm}
+      <div className="santa-contact-form">{listingForm}</div>
     </section>
   </>
 }

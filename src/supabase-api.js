@@ -123,6 +123,16 @@ async function logout() {
   return { ok: true }
 }
 
+let exportCapabilities
+async function exportFormats() {
+  if (exportCapabilities && exportCapabilities.expires > Date.now()) return exportCapabilities.formats
+  const response = await staffOffice('/export-formats').catch(() => null)
+  const result = response?.ok ? await response.json().catch(() => null) : null
+  const formats = Array.isArray(result?.formats) ? result.formats : ['pdf']
+  exportCapabilities = { formats,expires:Date.now()+45000 }
+  return formats
+}
+
 async function workspace() {
   await currentStaff()
   const tables = ['vehicles', 'leads', 'customers', 'interactions', 'deals', 'payments', 'instalments', 'suppliers', 'orders', 'expenses']
@@ -134,7 +144,7 @@ async function workspace() {
   }
   const { data: team } = await supabase.from('staff').select('id,name,role,email,active').order('name')
   result.team = team || []
-  result.brand = await brandSettings()
+  ;[result.brand,result.documentFormats] = await Promise.all([brandSettings(),exportFormats()])
   result.smtpReady = false
   return result
 }
@@ -336,8 +346,8 @@ async function reports(path) {
   const { data, error } = await supabase.rpc('dealership_report', { p_filters: filters })
   if (error) fail(error.message, 500)
   if (format === 'xlsx') return data
-  if (format === 'pdf') {
-    const query = new URLSearchParams({ ...filters, format: 'pdf' }).toString()
+  if (format === 'pdf' || format === 'docx') {
+    const query = new URLSearchParams({ ...filters, format }).toString()
     const response = await staffOffice('/reports?' + query)
     if (!response.ok) {
       const json = await response.json().catch(() => ({}))
@@ -348,12 +358,13 @@ async function reports(path) {
   return data
 }
 
-export async function supabaseDownloadDocument(type, id) {
-  const response = await staffOffice(`/documents/${type}/${id}`)
+export async function supabaseDownloadDocument(type, id, format = 'pdf') {
+  const response = await staffOffice('/documents/' + type + '/' + id + '?format=' + encodeURIComponent(format))
   if (!response.ok) {
     const json = await response.json().catch(() => ({}))
     fail(json.error || 'Unable to download document', response.status)
   }
+  if(format==='docx'&&!response.headers.get('content-type')?.includes('wordprocessingml.document'))fail('Word export is unavailable on the current server',503)
   return response.blob()
 }
 
@@ -372,7 +383,8 @@ export async function supabaseExportReport(format, filters, filename) {
     const json = await response.json().catch(() => ({}))
     fail(json.error || 'Unable to export report', response.status)
   }
-  downloadBlob(await response.blob(), filename || 'dealership-report.pdf')
+  if(format==='docx'&&!response.headers.get('content-type')?.includes('wordprocessingml.document'))fail('Word export is unavailable on the current server',503)
+  downloadBlob(await response.blob(), filename || 'santa-motors-report.' + format)
 }
 
 function downloadBlob(blob, name) {
@@ -381,7 +393,7 @@ function downloadBlob(blob, name) {
   link.href = url
   link.download = name
   link.click()
-  URL.revokeObjectURL(url)
+  setTimeout(() => URL.revokeObjectURL(url),1000)
 }
 
 export async function supabaseApi(path, options = {}) {
