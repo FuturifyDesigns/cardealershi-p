@@ -172,7 +172,7 @@ function App() {
       </nav>
     </div></header>
     <main id="main-content" tabIndex={-1} ref={main}>
-      {home && <><Hero brand={brand} availableCount={availableCount}/><HomeIntro brand={brand} availableCount={availableCount} loading={catalogueLoading}/></>}
+      {home && <><Hero brand={brand} availableCount={availableCount} loading={catalogueLoading}/><HomeIntro brand={brand} availableCount={availableCount} loading={catalogueLoading}/></>}
       {showroom && <PageHero heading="Showroom" section="showroom"/>}
       {showroom && <section className="catalogue shell" id="browse" aria-label="Showroom vehicles">
         <div className="section-heading"><h2>Browse vehicles</h2><div className="showroom-actions"><span>{mode === 'loading' ? 'Loading vehicles' : filtered.length+' '+(filtered.length===1 ? 'vehicle' : 'vehicles')}</span><a className="button outline" href={hrefFor(listingFormRoute)}>Submit a vehicle <ArrowUpRight size={15}/></a></div></div>

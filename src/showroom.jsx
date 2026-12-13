@@ -7,8 +7,8 @@ import { HeroGallery } from './gallery'
 export const showroomLink = hrefFor('/showroom')
 const listingLink = hrefFor('/showroom/list-your-car')
 
-export function Hero({brand,availableCount=0}){
-  const countLabel=availableCount===1 ? '1 vehicle ready' : availableCount+' vehicles ready'
+export function Hero({brand,availableCount=0,loading=false}){
+  const countLabel=loading ? 'Loading live stock…' : availableCount===1 ? '1 vehicle ready' : availableCount+' vehicles ready'
   return <section className="hero motor-hero" aria-label="Motorhouse showroom">
     <HeroGallery section="home" priority/>
     <div className="hero-shade"/>
