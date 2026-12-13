@@ -10,7 +10,7 @@ Install Node.js 24 or later, then run:
     npm run build
     npm run demo
 
-Open [the showroom](http://127.0.0.1:4173/) or [Sign in](http://127.0.0.1:4173/staff) from the site navigation. The demo uses its own local database and binds to localhost. Use fictional contacts only. It seeds three sample vehicles and four staff roles on first run.
+Open [the showroom](http://127.0.0.1:4173/) or the staff portal at [http://127.0.0.1:4173/admin](http://127.0.0.1:4173/admin) (not linked from the public menu). The demo uses its own local database and binds to localhost.
 
 | Role | Demo address | Demo password | Responsibility |
 | --- | --- | --- | --- |
@@ -39,7 +39,7 @@ Production target: https://futurifydesigns.github.io/cardealershi-p/
 1. Create a Supabase project and apply the dealership schema (tables, RLS, storage bucket `vehicle-photos`, RPCs, Edge Functions `public-request` and `create-staff`).
 2. Set GitHub repository variable `VITE_SUPABASE_URL` and secret `VITE_SUPABASE_ANON_KEY`.
 3. In Supabase Auth, allow the Pages origin as Site URL / redirect URL.
-4. Push to `main` — the Pages workflow builds with those env vars and deploys the live showroom + `/staff` sign-in.
+4. Push to `main` — the Pages workflow builds with those env vars and deploys the live showroom; staff use `/admin` directly (not shown on the public site).
 
 Demo staff accounts (rotate before real client handover):
 

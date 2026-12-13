@@ -359,7 +359,7 @@ function save(req,res,id) {
 }
 
 app.use('/api',(req,res) => res.status(404).json({error:'Endpoint not found'}))
-app.get(['/admin','/admin/'],(req,res) => res.redirect(302,'/staff'))
+app.get(['/staff','/staff/'],(req,res) => res.redirect(302,'/admin'))
 app.use(express.static(publicPath,{maxAge:demo ? 0 : '7d',immutable:!demo}))
 app.get(/^(?!\/api(?:\/|$)).*/,(req,res,next) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') return next()

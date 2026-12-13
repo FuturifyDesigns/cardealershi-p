@@ -24,16 +24,22 @@ export function currentRoute() {
 
 function normalize(path) {
   const clean = ('/'+(path || '/').replace(/^\/+|\/+$/g,'')).replace(/\/+/g,'/') || '/'
-  if (clean === '/admin' || clean.endsWith('/admin')) return '/staff'
+  if (clean === '/staff' || clean.startsWith('/staff/')) {
+    return '/admin' + (clean.length > 6 ? clean.slice(6) : '')
+  }
   if (clean === '/sell') return '/showroom/list-your-car'
-  if (clean === '/sign-in') return '/staff'
+  if (clean === '/sign-in') return '/admin'
   if (clean === '/browse') return '/showroom'
   return clean === '/' ? '/' : clean
 }
 
 export function staffSection() {
   const parts = currentRoute().split('/').filter(Boolean)
-  return parts[0] === 'staff' ? (parts[1] || 'overview') : 'overview'
+  return parts[0] === 'admin' ? (parts[1] || 'overview') : 'overview'
+}
+
+export function isAdminRoute(route = currentRoute()) {
+  return route === '/admin' || route.startsWith('/admin/')
 }
 
 function notify() {

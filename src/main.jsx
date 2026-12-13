@@ -4,7 +4,7 @@ import { ArrowRight, ArrowUpRight, Calendar, CarFront, CircleCheck, Fuel, Gauge,
 import gsap from 'gsap'
 import { api, asset, backend, distance, pula, title, vehicleName, watchUpdates } from './api'
 import { useSupabase } from './supabase'
-import { currentRoute, hrefFor, onRouteChange } from './routes'
+import { currentRoute, hrefFor, isAdminRoute, onRouteChange } from './routes'
 import { publicSettings, sampleVehicles } from './sample'
 import { About, ContactPage, Footer, Hero, HomeIntro, PageHero, showroomLink } from './showroom'
 import './style.css'
@@ -16,7 +16,6 @@ const Staff = lazy(() => import('./staff'))
 const staticPreview = !useSupabase && (import.meta.env.VITE_STATIC_PREVIEW === '1' || window.location.hostname.endsWith('.github.io'))
 const sampleCatalogue = sampleVehicles.map(item => ({...item,price:item.price*100}))
 const listingFormRoute = '/showroom/list-your-car'
-const staffLink = hrefFor('/staff')
 const today = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Gaborone',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
 const initialFilters = {make:'',model:'',year:'',price:'',mileage:'',condition:''}
 
@@ -106,7 +105,7 @@ function App() {
     return () => context.revert()
   },[route])
 
-  if (!staticPreview && route.startsWith('/staff')) return <Suspense fallback={<div className="waiting">Loading staff portal…</div>}><Staff brand={brand}/></Suspense>
+  if (!staticPreview && isAdminRoute(route)) return <Suspense fallback={<div className="waiting">Loading staff portal…</div>}><Staff brand={brand}/></Suspense>
 
   const records = mode === 'preview' ? sampleCatalogue : vehicles
   const activeRecord = records.find(item => '/vehicle/'+item.id === route)
@@ -135,7 +134,6 @@ function App() {
         <a href={hrefFor('/showroom')} aria-current={(showroom || listingForm) ? 'page' : undefined}>Showroom</a>
         <a href={hrefFor('/about')} aria-current={route==='/about' ? 'page' : undefined}>About</a>
         <a href={hrefFor('/contact')} aria-current={route==='/contact' ? 'page' : undefined}>Contact</a>
-        <a href={staffLink} className="portal-link" aria-current={route.startsWith('/staff') ? 'page' : undefined}>Sign in</a>
       </nav>
     </div></header>
     <main id="main-content" tabIndex={-1} ref={main}>
@@ -160,9 +158,9 @@ function App() {
       {route === '/about' && <About brand={brand}/>}
       {listingForm && <section className="shell listing-form" id="list-your-car" tabIndex={-1} aria-label="Submit a vehicle"><div><h2>Submit a vehicle</h2><p className="listing-copy">Send photos and details. The Manager reviews the request and publishes approved cars to the showroom in real time.</p><a className="back-link" href={showroomLink}>Back to showroom</a></div><RequestForm kind="valuation" mode={mode} inline/></section>}
       {route === '/contact' && <ContactPage brand={brand} form={<RequestForm kind="contact" mode={mode} inline/>}/>}
-      {staticPreview && route.startsWith('/staff') ? <section className="shell empty"><h1>Sign in</h1><p className="coming-soon">Staff sign-in is available on the live dealership site.</p><a href={showroomLink}>Browse showroom <ArrowRight size={16}/></a></section> : !publicPage && !activeRecord && <div className="shell empty"><h1>{mode === 'loading' ? 'Loading vehicle' : 'Listing unavailable'}</h1><a href={showroomLink}>Back to showroom <ArrowRight size={16}/></a></div>}
+      {!publicPage && !activeRecord && !isAdminRoute(route) && <div className="shell empty"><h1>{mode === 'loading' ? 'Loading vehicle' : 'Listing unavailable'}</h1><a href={showroomLink}>Back to showroom <ArrowRight size={16}/></a></div>}
     </main>
-    <Footer brand={brand} staffLink={staffLink} brandElement={<Brand brand={brand} light/>}/>
+    <Footer brand={brand} brandElement={<Brand brand={brand} light/>}/>
     {form && <RequestDialog form={form} close={closeForm} mode={mode}/>}
   </div>
 }

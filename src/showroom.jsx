@@ -78,12 +78,12 @@ export function ContactDetails({brand,detailed=false}){
     {brand.email && <a href={'mailto:'+brand.email}><Mail size={18}/> {brand.email}</a>}
   </address>
 }
-export function Footer({brand,staffLink,brandElement}){
+export function Footer({brand,brandElement}){
   return <footer className="site-footer">
     <div className="shell footer-grid">
       <div className="footer-brand">{brandElement}<ContactDetails brand={brand}/></div>
       <div className="footer-nav"><strong>Explore</strong><a href={showroomLink}>Showroom</a><a href={hrefFor('/about')}>About us</a></div>
-      <div className="footer-nav"><strong>Get in touch</strong><a href={hrefFor('/contact')}>Contact us <ArrowUpRight size={14}/></a>{staffLink&&<a href={staffLink}>Sign in <ArrowUpRight size={14}/></a>}</div>
+      <div className="footer-nav"><strong>Get in touch</strong><a href={hrefFor('/contact')}>Contact us <ArrowUpRight size={14}/></a></div>
     </div>
     <div className="shell footer-bottom"><span>© {new Date().getFullYear()} {brand.name}</span><a href="https://futurifydesigns.com">Futurify Designs <ArrowUpRight size={13}/></a></div>
   </footer>

@@ -100,7 +100,7 @@ function StaffApp({brand}) {
   const workspaceBrand=data.brand||{name:'Motorhouse',location:'',email:'',phone:'',logo:''}
   return <div className="staff-app">
     <aside className={'staff-sidebar '+(drawer?'open':'')}><Brand brand={workspaceBrand} light/><nav aria-label="Staff navigation">
-      {tabs.map(([key,label,Icon])=><a href={hrefFor('/staff/'+key)} key={key} aria-current={active===key?'page':undefined}><Icon size={17}/><span>{label}</span>{key==='reminders'&&reminders.length>0&&<b>{reminders.length}</b>}</a>)}
+      {tabs.map(([key,label,Icon])=><a href={hrefFor('/admin/'+key)} key={key} aria-current={active===key?'page':undefined}><Icon size={17}/><span>{label}</span>{key==='reminders'&&reminders.length>0&&<b>{reminders.length}</b>}</a>)}
     </nav><a className="showroom-link" href={hrefFor('/')}>Public showroom <ArrowUpRight size={15}/></a></aside>
     {drawer&&<button className="drawer-layer" aria-label="Close navigation" onClick={()=>setDrawer(false)}/>}
     <div className="staff-content"><header className="staff-header"><button className="icon-button staff-menu" aria-label="Open staff navigation" onClick={()=>setDrawer(true)}><Menu/></button>
@@ -134,5 +134,5 @@ function Overview({data,reminders}){
   </div><section className="staff-panel"><h2>Upcoming follow-ups and instalments</h2><ReminderList items={reminders.slice(0,8)}/></section></>
 }
 function ReminderList({items}){
-  return <div className="staff-panel reminder-panel">{!items.length?<p className="empty-row">No reminders due within three days.</p>:items.map(item=><a key={item.entity+item.id} href={hrefFor('/staff/'+item.entity)}><CalendarClock size={17}/><span>{item.label}</span><time>{item.date}</time><ArrowUpRight size={16}/></a>)}</div>
+  return <div className="staff-panel reminder-panel">{!items.length?<p className="empty-row">No reminders due within three days.</p>:items.map(item=><a key={item.entity+item.id} href={hrefFor('/admin/'+item.entity)}><CalendarClock size={17}/><span>{item.label}</span><time>{item.date}</time><ArrowUpRight size={16}/></a>)}</div>
 }

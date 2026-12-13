@@ -10,7 +10,7 @@ const pagesSpaFallback = {
   writeBundle({dir}) {
     copyFileSync(join(dir,'index.html'),join(dir,'404.html'))
     mkdirSync(join(dir,'admin'),{recursive:true})
-    writeFileSync(join(dir,'admin','index.html'),'<!doctype html><meta http-equiv="refresh" content="0;url=../staff"><link rel="canonical" href="../staff"><script>location.replace("../staff")</script>')
+    copyFileSync(join(dir,'index.html'),join(dir,'admin','index.html'))
   },
 }
 
