@@ -1,0 +1,45 @@
+{
+  "name": "dealer-management",
+  "version": "1.0.0",
+  "description": "Management",
+  "scripts": {
+    "test": "node tests/run.mjs",
+    "dev": "vite",
+    "start": "node --env-file-if-exists=.env server/index.mjs",
+    "build": "vite build",
+    "demo": "node server/demo.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/FuturifyDesigns/cardealershi-p.git"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/FuturifyDesigns/cardealershi-p/issues"
+  },
+  "homepage": "https://github.com/FuturifyDesigns/cardealershi-p#readme",
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "fflate": "^0.8.4",
+    "gsap": "^3.15.1",
+    "helmet": "^9.0.0",
+    "lucide-react": "^1.91.0",
+    "multer": "^2.5.0",
+    "nodemailer": "^10.6.6",
+    "pdfkit": "^0.21.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.2"
+  },
+  "private": true
+}

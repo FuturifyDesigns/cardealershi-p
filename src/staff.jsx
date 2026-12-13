@@ -1,0 +1,121 @@
+import React, {useEffect,useState} from 'react'
+import { ArrowLeft,ArrowRight,ArrowUpRight,Bell,CalendarClock,CarFront,ClipboardList,FileText,Gauge,LayoutDashboard,LogOut,Menu,Plus,Search,Settings,ShieldCheck,Users,Wallet } from 'lucide-react'
+import { api,asset,backend,pula,title } from './api'
+import { Brand,Notice } from './main'
+import { modules,roles } from './staff-fields'
+import { DataTable,display,fieldLabel,RecordDialog } from './staff-record'
+import { Team,Reports,Audit,SettingsForm } from './staff-settings'
+
+const icons={vehicles:CarFront,leads:Users,customers:Users,interactions:ClipboardList,deals:FileText,payments:Wallet,instalments:CalendarClock,suppliers:Users,orders:ClipboardList,expenses:Wallet}
+const current = () => window.location.hash.split('/')[2] || 'overview'
+export default function Staff({brand}) {
+  const [staff,setStaff]=useState(undefined)
+  const [data,setData]=useState(null)
+  const [reminders,setReminders]=useState([])
+  const [section,setSection]=useState(current)
+  const [editor,setEditor]=useState(null)
+  const [drawer,setDrawer]=useState(false)
+  const [error,setError]=useState('')
+  const [toast,setToast]=useState('')
+  const [search,setSearch]=useState('')
+  const [pending,setPending]=useState(false)
+  function handle(error) {
+    if(error.status===401){setStaff(null);setData(null);setEditor(null)}
+    setError(error.message)
+  }
+  async function refresh(){
+    const [workspace,due]=await Promise.all([api('/staff/workspace'),api('/staff/reminders')])
+    setData(workspace);setReminders(due)
+  }
+  useEffect(()=>{
+    api('/staff/me').then(setStaff).catch(error=>{setStaff(null);if(error.status!==401)setError(error.message)})
+    const change=()=>{setSection(current());setEditor(null);setDrawer(false);setSearch('');setError('')}
+    window.addEventListener('hashchange',change)
+    return ()=>window.removeEventListener('hashchange',change)
+  },[])
+  useEffect(()=>{
+    if(!staff)return
+    const sync=()=>refresh().catch(handle)
+    sync()
+    const stream=new EventSource(backend+'/api/events')
+    stream.addEventListener('change',sync)
+    stream.addEventListener('catalogue',sync)
+    const timer=setInterval(sync,30000)
+    return ()=>{stream.close();clearInterval(timer)}
+  },[staff])
+  useEffect(()=>{
+    if(!toast)return
+    const timer=setTimeout(()=>setToast(''),3500)
+    return ()=>clearTimeout(timer)
+  },[toast])
+  async function signIn(event){
+    event.preventDefault()
+    const body=Object.fromEntries(new FormData(event.currentTarget))
+    setError('');setPending(true)
+    try{setStaff(await api('/login',{method:'POST',body}))}
+    catch(error){setError(error.message)}
+    finally{setPending(false)}
+  }
+  async function logout(){
+    try{await api('/staff/logout',{method:'POST'});setStaff(null);setData(null);setEditor(null);setError('')}
+    catch(error){handle(error)}
+  }
+  if(staff===undefined)return <div className="waiting">Loading staff portal…</div>
+  if(!staff)return <main className="login-page">
+    <div className="login-visual" style={{backgroundImage:'linear-gradient(80deg,#111a15dd,#111a1530),url('+asset('/cars/hero.jpg')+')'}}><Brand brand={brand} light/><div><h1>Dealership<br/>staff portal</h1><p>Manage vehicles, leads, sales and payments.</p></div></div>
+    <div className="login-content"><a href="#/" className="back-link"><ArrowLeft size={17}/> Back to showroom</a><form onSubmit={signIn}><h2>Staff sign in</h2>
+    <label>Email address<input type="email" name="email" autoComplete="username" required/></label>
+    <label>Password<input type="password" name="password" autoComplete="current-password" required/></label>
+    <Notice error>{error}</Notice><button className="button dark" disabled={pending}>{pending?'Signing in…':'Sign in'} <ArrowRight size={17}/></button></form></div>
+  </main>
+  if(!data)return <main className="waiting"><Notice error>{error}</Notice>{error?<button className="button dark" onClick={()=>refresh().catch(handle)}>Retry</button>:'Loading dealership workspace…'}</main>
+  const tabs=[
+    ['overview','Overview',LayoutDashboard],
+    ...Object.entries(modules).filter(([key])=>data[key]).map(([key,item])=>[key,item.label,icons[key]]),
+    ['reminders','Reminders',Bell],
+    ...(['owner','manager','accountant'].includes(staff.role)?[['reports','Reports',Gauge]]:[]),
+    ...(['owner','manager'].includes(staff.role)?[['audit','Audit trail',ShieldCheck]]:[]),
+    ...(staff.role==='owner'?[['team','Staff accounts',Users]]:[]),['settings','Settings',Settings],
+  ]
+  const [active,label]=tabs.find(([key])=>key===section)||tabs[0]
+  const info=modules[active]
+  const open=(section,record)=>setEditor({section,record})
+  async function changed(message='Changes saved'){await refresh();setEditor(null);setToast(message)}
+  return <div className="staff-app">
+    <aside className={'staff-sidebar '+(drawer?'open':'')}><Brand brand={data.brand} light/><nav aria-label="Staff navigation">
+      {tabs.map(([key,label,Icon])=><a href={'#/staff/'+key} key={key} aria-current={active===key?'page':undefined}><Icon size={17}/><span>{label}</span>{key==='reminders'&&reminders.length>0&&<b>{reminders.length}</b>}</a>)}
+    </nav><a className="showroom-link" href="#/">Public showroom <ArrowUpRight size={15}/></a></aside>
+    {drawer&&<button className="drawer-layer" aria-label="Close navigation" onClick={()=>setDrawer(false)}/>}
+    <div className="staff-content"><header className="staff-header"><button className="icon-button staff-menu" aria-label="Open staff navigation" onClick={()=>setDrawer(true)}><Menu/></button>
+      <span>Dealership workspace</span><div className="staff-identity"><span>{staff.name}<small>{roles[staff.role]}</small></span><button className="icon-button" aria-label="Sign out" onClick={logout}><LogOut size={19}/></button></div>
+    </header><main className="staff-main"><div className="staff-title"><div><h1>{label}</h1>{active==='overview'&&<p>Welcome, {staff.name}.</p>}</div>
+      {info?.write.includes(staff.role)&&<button className="button dark" onClick={()=>open(active,null)}><Plus size={17}/> Add {info.noun}</button>}
+    </div><Notice error>{error}</Notice><Notice>{toast}</Notice>
+    {active==='overview'&&<Overview data={data} reminders={reminders}/>}
+    {active==='reminders'&&<ReminderList items={reminders}/>}
+    {active==='reports'&&<Reports data={data}/>}
+    {active==='audit'&&<Audit/>}
+    {active==='team'&&<Team staff={staff} data={data} refresh={refresh}/>}
+    {active==='settings'&&<SettingsForm staff={staff} data={data} refresh={refresh}/>}
+    {info&&<div className="staff-panel">
+      <label className="table-search"><Search size={17}/><input aria-label={'Search '+label.toLowerCase()} placeholder={'Search '+label.toLowerCase()} value={search} onChange={event=>setSearch(event.target.value)}/></label>
+      <DataTable columns={info.columns.map(key=>[key,fieldLabel(key)])} rows={data[active].filter(item=>info.columns.some(key=>String(display(data,info,item,key)).toLowerCase().includes(search.toLowerCase())))}
+        render={(item,key)=>display(data,info,item,key)} action={item=><button className="text-button" onClick={()=>open(active,item)}>Open <ArrowUpRight size={14}/></button>}/>
+    </div>}
+    </main></div>
+    {editor&&<RecordDialog key={editor.section+':'+(editor.record?.id||'new')} {...editor} staff={staff} data={data} open={open} close={()=>setEditor(null)} changed={changed}/>}
+  </div>
+}
+
+function Overview({data,reminders}){
+  const current=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Gaborone',year:'numeric',month:'2-digit'}).format(new Date()).slice(0,7)
+  const sold=data.deals?.filter(item=>item.stage==='sold'&&item.sold_at?.startsWith(current))||[]
+  return <><div className="metrics">
+    {[['Available vehicles',data.vehicles?.filter(item=>item.status==='available').length||0,CarFront],
+      ['Sales this month',sold.length,FileText],['Sales revenue this month',pula(sold.reduce((sum,item)=>sum+item.agreed,0)),Wallet],
+      ['Reminders',reminders.length,Bell]].map(([label,value,Icon])=><div className="metric" key={label}><Icon size={20}/><span>{label}</span><strong>{value}</strong></div>)}
+  </div><section className="staff-panel"><h2>Upcoming follow-ups and instalments</h2><ReminderList items={reminders.slice(0,8)}/></section></>
+}
+function ReminderList({items}){
+  return <div className="staff-panel reminder-panel">{!items.length?<p className="empty-row">No reminders due within three days.</p>:items.map(item=><a key={item.entity+item.id} href={'#/staff/'+item.entity}><CalendarClock size={17}/><span>{item.label}</span><time>{item.date}</time><ArrowUpRight size={16}/></a>)}</div>
+}

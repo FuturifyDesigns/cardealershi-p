@@ -1,0 +1,145 @@
+import React,{useEffect,useRef,useState} from 'react'
+import { Download,X } from 'lucide-react'
+import { api,asset,backend,pula,title,vehicleName } from './api'
+import { Notice } from './main'
+import { modules,currency } from './staff-fields'
+
+export const find=(data,table,id)=>data[table]?.find(item=>item.id===Number(id))
+export function relatedLabel(data,table,item){
+  if(!item)return ''
+  if(table==='vehicles')return vehicleName(item)
+  if(table==='deals')return '#'+item.id+' · '+(find(data,'vehicles',item.vehicle_id)?.model||'Vehicle')+' · '+(find(data,'customers',item.customer_id)?.name||'Customer')
+  return item.name||'#'+item.id
+}
+const labels={assigned_to:'Assigned salesperson',requested_at:'Requested date',car_details:'Submitted vehicle details',agreed:'Agreed price',vin:'VIN',purchase_price:'Purchase price (BWP)',price:'Asking price (BWP)',amount:'Amount (BWP)'}
+export const fieldLabel=key=>labels[key]||title(key.replace(/_id$/,''))
+export function display(data,info,item,key){
+  const value=item[key]
+  const table=info.fields[key]?.table
+  if(table)return value?relatedLabel(data,table,find(data,table,value))||'#'+value:'—'
+  if(currency.has(key))return pula(value)
+  if(['status','stage','kind','payment_type'].includes(key))return title(value)
+  return value??'—'
+}
+export function DataTable({columns,rows,render=(row,key)=>row[key]??'—',action}){
+  if(!rows.length)return <p className="empty-row">No records to display.</p>
+  return <div className="table-scroll"><table><thead><tr>{columns.map(([key,label])=><th key={key}>{label}</th>)}{action&&<th>Actions</th>}</tr></thead><tbody>
+    {rows.map((row,index)=><tr key={row.id??index}>{columns.map(([key])=><td key={key}>{render(row,key)}</td>)}{action&&<td>{action(row)}</td>}</tr>)}
+  </tbody></table></div>
+}
+const documentLink=(type,id)=>backend+'/api/staff/documents/'+type+'/'+id
+function Document({type,id,children}){
+  return <a className="button outline document" href={documentLink(type,id)}><Download size={15}/>{children}</a>
+}
+export function RecordDialog({section,record,staff,data,close,changed,open}){
+  const info=modules[section]
+  const dialog=useRef(null)
+  const readonly=!info.write.includes(staff.role)||Boolean(record?.id&&(['payments','interactions'].includes(section)||section==='deals'&&['sold','cancelled'].includes(record.stage)))
+  const [error,setError]=useState('')
+  const [busy,setBusy]=useState(false)
+  const [message,setMessage]=useState('')
+  const [showMessage,setShowMessage]=useState(false)
+  const [summary,setSummary]=useState(null)
+  const [paths,setPaths]=useState(record?.photos||[])
+  const [files,setFiles]=useState([])
+  const [form,setForm]=useState(()=>Object.fromEntries(Object.entries(info.fields)
+    .filter(([key])=>!(staff.role==='sales'&&['salesperson_id','assigned_to'].includes(key)))
+    .map(([key,field])=>{
+      const initial=record?.[key]??(field.options?.[0]||'')
+      return [key,field.type==='money'&&initial!==''?initial/100:field.type==='photos'?[]:initial]
+    })))
+  useEffect(()=>{
+    dialog.current?.showModal()
+    if(section==='deals'&&record?.id)api('/staff/summary/'+record.id).then(setSummary).catch(error=>setError(error.message))
+  },[section,record?.id])
+  async function save(event){
+    event.preventDefault()
+    setError('');setBusy(true)
+    try{
+      const body={...form}
+      if(section==='vehicles'){
+        body.photos=paths
+        if(files.length){
+          if(paths.length+files.length>8)throw new Error('Choose up to eight images.')
+          const upload=new FormData()
+          for(const file of files)upload.append('files',file)
+          body.photos=[...paths,...(await api('/staff/photos',{method:'POST',body:upload})).photos]
+        }
+      }
+      if(section==='leads'&&!record?.id)body.photos=[]
+      await api('/staff/records/'+section+(record?.id?'/'+record.id:''),{method:record?.id?'PATCH':'POST',body})
+      await changed()
+    }catch(error){setError(error.message)}
+    finally{setBusy(false)}
+  }
+  async function remove(){
+    if(!window.confirm('Remove this scheduled instalment?'))return
+    try{await api('/staff/records/instalments/'+record.id,{method:'DELETE'});await changed('Instalment removed')}
+    catch(error){setError(error.message)}
+  }
+  async function contact(event){
+    event.preventDefault()
+    setError('');setBusy(true)
+    const body={...Object.fromEntries(new FormData(event.currentTarget)),table:section,id:record.id}
+    try{await api('/staff/message',{method:'POST',body});setShowMessage(false);setMessage('Email sent and logged.')}
+    catch(error){setError(error.message)}
+    finally{setBusy(false)}
+  }
+  async function convert(){
+    setError('');setBusy(true)
+    try{await api('/staff/convert-lead/'+record.id,{method:'POST'});await changed('Customer linked to the lead')}
+    catch(error){setError(error.message)}
+    finally{setBusy(false)}
+  }
+  const history=record?.id&&data.interactions?.filter(item=>item[section==='leads'?'lead_id':'customer_id']===record.id)
+  const customerDeals=record?.id&&data.deals?.filter(item=>item.customer_id===record.id)
+  return <dialog className="record-dialog" ref={dialog} aria-label={info.noun} onCancel={event=>{event.preventDefault();close()}}><div className="dialog-inner">
+    <button className="icon-button close-dialog" aria-label="Close record" onClick={close}><X/></button>
+    <h2>{record?.id?title(info.noun)+' #'+record.id:'Add '+info.noun}</h2>
+    <Notice error>{error}</Notice><Notice>{message}</Notice>
+    <form className="record-form" onSubmit={save}>
+      <div className="record-fields">{Object.entries(info.fields).filter(([key])=>Object.hasOwn(form,key)).map(([key,field])=>{
+        const common={id:'field-'+key,name:key,required:field.required,disabled:readonly,value:form[key],onChange:event=>setForm({...form,[key]:event.target.value})}
+        const values=field.table?(data[field.table]||[]).map(item=>[item.id,relatedLabel(data,field.table,item)]):field.options?.map(item=>[item,title(item)])
+        if(values&&common.value&&!values.some(([id])=>String(id)===String(common.value)))values.push([common.value,title(common.value)])
+        return <label key={key} className={['textarea','photos'].includes(field.type)?'wide':''}>{fieldLabel(key)}
+          {field.type==='textarea'?<textarea {...common} rows="3"/>:field.type==='photos'?<>
+            <Photos paths={paths} remove={readonly?null:index=>setPaths(paths.filter((_,i)=>i!==index))}/>
+            {!readonly&&<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={event=>setFiles([...event.target.files])}/>}
+          </>:values?<select {...common}><option value="">Select {fieldLabel(key).toLowerCase()}</option>{values.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>:
+          <input {...common} type={field.type==='money'?'number':field.type} min={['money','number'].includes(field.type)?0:undefined} step={field.type==='money'?'.01':undefined}/>}
+        </label>
+      })}</div>
+      {section==='leads'&&<Photos paths={paths}/>}
+      {!readonly&&<div className="record-actions"><button className="button dark" disabled={busy}>{busy?'Saving…':'Save record'}</button>
+        {section==='instalments'&&record?.id&&<button type="button" className="button outline" onClick={remove}>Remove instalment</button>}</div>}
+    </form>
+    {record?.id&&<div className="record-extras">
+      {section==='orders'&&<Document type="purchase-order" id={record.id}>Purchase order</Document>}
+      {section==='payments'&&<Document type="receipt" id={record.id}>Payment receipt</Document>}
+      {section==='deals'&&<DealInfo record={record} summary={summary} staff={staff} open={open}/>}
+      {section==='leads'&&!record.customer_id&&<button className="button outline" disabled={busy} onClick={convert}>Create linked customer</button>}
+      {['leads','customers'].includes(section)&&staff.role!=='accountant'&&<div className="record-actions">
+        <button className="button outline" onClick={()=>open('interactions',{[section==='leads'?'lead_id':'customer_id']:record.id})}>Log interaction</button>
+        {record.email&&data.smtpReady&&<button className="button outline" onClick={()=>setShowMessage(!showMessage)}>Compose email</button>}
+      </div>}
+      {showMessage&&<form className="record-form" onSubmit={contact}><label>Subject<input name="subject" maxLength="160" required/></label><label>Message<textarea name="message" maxLength="3000" required/></label><button className="button dark" disabled={busy}>Send email</button></form>}
+      {['customers','leads'].includes(section)&&<><h3>Interaction history</h3><DataTable columns={[['created_at','Date'],['channel','Channel'],['notes','Notes']]} rows={history||[]}/></>}
+      {section==='customers'&&<><h3>Quotes and purchase history</h3><DataTable columns={[['id','Deal'],['stage','Stage'],['agreed','Value']]} rows={customerDeals||[]} render={(item,key)=>key==='agreed'?pula(item[key]):item[key]} action={item=><button className="text-button" onClick={()=>open('deals',item)}>Open deal</button>}/></>}
+    </div>}
+  </div></dialog>
+}
+function Photos({paths,remove}){
+  return paths.length>0&&<div className="editor-photos">{paths.map((path,index)=><div key={path+index}><a href={asset(path)} target="_blank" rel="noreferrer"><img src={asset(path)} alt={'Vehicle photo '+(index+1)}/></a>{remove&&<button className="text-button" type="button" onClick={()=>remove(index)}>Remove</button>}</div>)}</div>
+}
+function DealInfo({record,summary,staff,open}){
+  return <><div className="record-actions"><Document type="quotation" id={record.id}>Quotation</Document>
+    {record.stage==='sold'&&<Document type="sales-contract" id={record.id}>Sales contract</Document>}<Document type="statement" id={record.id}>Payment statement</Document></div>
+    {summary&&<><div className="balances">{[['Paid','paid'],['Outstanding','balance'],['Overdue','overdue']].map(([label,key])=><span key={key}>{label}<strong>{pula(summary[key])}</strong></span>)}</div>
+      <h3>Instalment schedule</h3><DataTable columns={[['due_date','Due date'],['amount','Scheduled'],['remaining','Outstanding'],['status','Status']]} rows={summary.schedule} render={(item,key)=>currency.has(key)?pula(item[key]):item[key]}/>
+      <h3>Payment history</h3><DataTable columns={[['created_at','Recorded'],['amount','Amount'],['kind','Type'],['method','Method']]} rows={summary.payments} render={(item,key)=>key==='amount'?pula(item.amount):item[key]} action={item=><Document type="receipt" id={item.id}>Receipt</Document>}/>
+      {['reserved','sold'].includes(record.stage)&&<div className="record-actions"><button className="button outline" onClick={()=>open('payments',{deal_id:record.id})}>Record payment</button>
+        {record.payment_type==='instalment'&&staff.role!=='sales'&&<button className="button outline" onClick={()=>open('instalments',{deal_id:record.id})}>Schedule instalment</button>}</div>}
+    </>}
+  </>
+}

@@ -1,0 +1,163 @@
+import { all, one, run, transaction, insert, update, audit, today } from './db.mjs'
+import { assert, visible } from './fields.mjs'
+
+export function dealSummary(id) {
+  const deal = one('SELECT * FROM deals WHERE id=?',id)
+  const payments = all('SELECT * FROM payments WHERE deal_id=? ORDER BY id',id)
+  const paid = payments.reduce((sum,payment) => sum+payment.amount,0)
+  let applied = paid
+  const schedule = all('SELECT * FROM instalments WHERE deal_id=? ORDER BY due_date,id',id).map(item => {
+    const settled = Math.min(applied,item.amount)
+    applied -= settled
+    const remaining = item.amount-settled
+    return {...item,paid:settled,remaining,status:remaining === 0 ? 'paid' : item.due_date < today() ? 'overdue' : 'upcoming'}
+  })
+  return {payments,paid,schedule,balance:deal.agreed-paid,overdue:schedule.reduce((sum,item) => sum+(item.status === 'overdue' ? item.remaining : 0),0)}
+}
+
+export function saveRecord(table, staff, id, changes) {
+  return transaction(() => {
+    const old = id ? visible(table,staff,id)[0] : null
+    assert(!id || old,'Record not found',404)
+    const next = {...old,...changes}
+    if (staff.role === 'sales') {
+      if (['customers','leads'].includes(table)) changes.assigned_to = staff.id
+      if (table === 'deals') {
+        changes.salesperson_id = staff.id
+        assert(visible('customers',staff,next.customer_id).length,'Choose a customer assigned to you',403)
+      }
+      if (table === 'payments') assert(visible('deals',staff,next.deal_id).length,'Deal not found',404)
+      if (table === 'interactions') {
+        assert(!next.customer_id || visible('customers',staff,next.customer_id).length,'Customer not found',404)
+        assert(!next.lead_id || visible('leads',staff,next.lead_id).length,'Lead not found',404)
+      }
+      if (table === 'leads' && next.customer_id) {
+        assert(visible('customers',staff,next.customer_id).length,'Customer not found',404)
+      }
+    }
+    if (table === 'interactions') {
+      assert(next.customer_id || next.lead_id,'Choose a lead or customer')
+      changes.staff_id = staff.id
+    }
+    if (table === 'vehicles') {
+      const commitment = id && one("SELECT stage FROM deals WHERE vehicle_id=? AND stage IN ('reserved','sold')",id)
+      assert(!commitment || !changes.status || changes.status === commitment.stage,'Change availability from the linked deal')
+      assert(next.status !== 'sold' || commitment?.stage === 'sold' || old?.status === 'sold','Finalise a sale from Sales & quotes')
+    }
+    if (table === 'payments' || table === 'instalments') {
+      const deal = one('SELECT * FROM deals WHERE id=?',next.deal_id)
+      assert(deal.stage === 'reserved' || deal.stage === 'sold','Reserve or finalise the deal first')
+      if (table === 'payments') {
+        assert(next.amount <= dealSummary(deal.id).balance,'Payment exceeds the outstanding balance')
+        changes.staff_id = staff.id
+      } else {
+        assert(deal.payment_type === 'instalment','Select instalments on the deal first')
+        const scheduled = one('SELECT coalesce(sum(amount),0) AS total FROM instalments WHERE deal_id=? AND id<>?',deal.id,id || 0).total
+        assert(scheduled+next.amount <= deal.agreed,'Schedule would exceed the agreed sale price')
+      }
+    }
+    if (table === 'orders') {
+      if (old?.status === 'received') {
+        assert(next.status === 'received' && old.vehicle_id === next.vehicle_id && old.cost === next.cost &&
+          old.supplier_id === next.supplier_id,'A received order retains its vehicle, acquisition cost and supplier')
+      }
+      if (next.status === 'received' && next.vehicle_id && old?.status !== 'received') {
+        const vehicle = one('SELECT status FROM vehicles WHERE id=?',next.vehicle_id)
+        const existing = one("SELECT id FROM orders WHERE id<>? AND vehicle_id=? AND status='received'",id || 0,next.vehicle_id)
+        assert(vehicle.status !== 'sold' && !existing,'Vehicle already has a received order or a final sale',409)
+        const values = {purchase_price:next.cost,supplier_id:next.supplier_id}
+        if (vehicle.status === 'incoming') values.status = 'available'
+        update('vehicles',next.vehicle_id,values)
+        audit(staff,'receive purchase','vehicles',next.vehicle_id,values.status ?? null)
+      }
+    }
+    if (table === 'deals') {
+      const locked = old && ['sold','cancelled'].includes(old.stage)
+      assert(!locked,'Finalised and cancelled deals are read-only')
+      const vehicle = one('SELECT * FROM vehicles WHERE id=?',next.vehicle_id)
+      const paid = old ? dealSummary(id).paid : 0
+      const scheduled = old ? one('SELECT coalesce(sum(amount),0) AS total FROM instalments WHERE deal_id=?',id).total : 0
+      assert(!old || old.vehicle_id === next.vehicle_id,'Create a new deal for a different vehicle')
+      assert(!paid || old.customer_id === next.customer_id,'A deal with payments must retain its customer')
+      assert(next.agreed >= Math.max(paid,scheduled),'Agreed price must cover payments and the instalment schedule')
+      assert(!paid || ['reserved','sold'].includes(next.stage),'A deal with payments must remain reserved or be finalised')
+      assert(!scheduled || next.payment_type === 'instalment','Remove scheduled instalments before switching to cash')
+      if (['reserved','sold'].includes(next.stage)) {
+        const conflict = one("SELECT id FROM deals WHERE vehicle_id=? AND id<>? AND stage IN ('reserved','sold')",vehicle.id,id || 0)
+        assert(!conflict && ['available','reserved'].includes(vehicle.status),'Vehicle is unavailable',409)
+        run('UPDATE vehicles SET status=? WHERE id=?',next.stage,vehicle.id)
+        audit(staff,'availability','vehicles',vehicle.id,next.stage)
+      } else if (old?.stage === 'reserved') {
+        run("UPDATE vehicles SET status='available' WHERE id=?",vehicle.id)
+        audit(staff,'availability','vehicles',vehicle.id,'available')
+      }
+      if (next.stage === 'sold') {
+        changes.sold_at = today()
+        changes.supplier_id = vehicle.supplier_id
+      }
+    }
+    if (id) update(table,id,changes)
+    else id = insert(table,changes)
+    audit(staff,old ? 'update' : 'create',table,id,table === 'vehicles' ? next.status : null)
+    return {id,catalogue:table === 'vehicles' || table === 'deals' || table === 'orders'}
+  })
+}
+
+export function removeInstalment(staff,id) {
+  transaction(() => {
+    assert(one('SELECT id FROM instalments WHERE id=?',id),'Instalment not found',404)
+    run('DELETE FROM instalments WHERE id=?',id)
+    audit(staff,'remove','instalments',id)
+  })
+}
+
+export function report(filters) {
+  const args = []
+  const conditions = ["d.stage='sold'"]
+  for (const [key,column,comparison] of [
+    ['from','d.sold_at','>='],['to','d.sold_at','<='],['vehicle','d.vehicle_id','='],
+    ['salesperson','d.salesperson_id','='],['supplier','coalesce(d.supplier_id,v.supplier_id)','='],
+  ]) {
+    if (filters[key]) { conditions.push(column+comparison+'?'); args.push(filters[key]) }
+  }
+  const rows = all("SELECT d.id,d.sold_at,c.name AS customer,s.name AS salesperson,coalesce(su.name,'') AS supplier, v.make||' '||v.model AS vehicle,d.agreed AS revenue,v.purchase_price,coalesce((SELECT sum(amount) FROM expenses WHERE vehicle_id=v.id),0) AS expenses FROM deals d JOIN vehicles v ON v.id=d.vehicle_id JOIN customers c ON c.id=d.customer_id JOIN staff s ON s.id=d.salesperson_id LEFT JOIN suppliers su ON su.id=coalesce(d.supplier_id,v.supplier_id) WHERE "+conditions.join(' AND ')+' ORDER BY d.sold_at DESC,d.id DESC',...args)
+    .map(row => ({...row,profit:row.revenue-row.purchase_price-row.expenses}))
+  const totals = rows.reduce((sum,row) => ({
+    revenue:sum.revenue+row.revenue, acquisition:sum.acquisition+row.purchase_price,
+    vehicleExpenses:sum.vehicleExpenses+row.expenses, profit:sum.profit+row.profit,
+  }),{revenue:0,acquisition:0,vehicleExpenses:0,profit:0})
+  const expenseConditions = ['vehicle_id IS NULL']
+  const expenseArgs = []
+  if (filters.from) { expenseConditions.push('expense_date>=?'); expenseArgs.push(filters.from) }
+  if (filters.to) { expenseConditions.push('expense_date<=?'); expenseArgs.push(filters.to) }
+  const overhead = filters.vehicle || filters.supplier || filters.salesperson ? 0
+    : one('SELECT coalesce(sum(amount),0) AS total FROM expenses WHERE '+expenseConditions.join(' AND '),...expenseArgs).total
+  function dimensions(dateColumn, vehicleColumn, salespersonColumn, supplierColumn) {
+    const checks = []
+    const values = []
+    for (const [key,column,comparison] of [
+      ['from',dateColumn,'>='],['to',dateColumn,'<='],['vehicle',vehicleColumn,'='],
+      ['salesperson',salespersonColumn,'='],['supplier',supplierColumn,'='],
+    ]) {
+      if (column && filters[key]) { checks.push(column+comparison+'?'); values.push(filters[key]) }
+    }
+    return [checks.length ? ' AND '+checks.join(' AND ') : '',values]
+  }
+  const [stockFilter,stockArgs] = dimensions('date(v.created_at)','v.id','d.salesperson_id','v.supplier_id')
+  const stock = all("SELECT v.status,count(DISTINCT v.id) AS count FROM vehicles v LEFT JOIN deals d ON d.vehicle_id=v.id WHERE 1=1"+stockFilter+' GROUP BY v.status',...stockArgs)
+  const [auditFilter,auditArgs] = dimensions('date(a.created_at)','v.id','d.salesperson_id','v.supplier_id')
+  const movement = all("SELECT strftime('%Y-%m',a.created_at) AS month,a.details AS status,count(DISTINCT a.id) AS count FROM audit a JOIN vehicles v ON v.id=a.record_id LEFT JOIN deals d ON d.vehicle_id=v.id WHERE a.entity='vehicles' AND a.details IS NOT NULL"+auditFilter+' GROUP BY 1,2 ORDER BY 1 DESC',...auditArgs)
+  const [leadFilter,leadArgs] = dimensions('date(l.created_at)','l.vehicle_id','l.assigned_to','v.supplier_id')
+  const engagement = all('SELECT l.kind,l.status,count(*) AS count FROM leads l LEFT JOIN vehicles v ON v.id=l.vehicle_id WHERE 1=1'+leadFilter+' GROUP BY l.kind,l.status',...leadArgs)
+  const [activityFilter,activityArgs] = dimensions('date(i.created_at)','v.id','i.staff_id','v.supplier_id')
+  const interactionActivity = all("SELECT strftime('%Y-%m',i.created_at) AS month,count(DISTINCT i.id) AS count FROM interactions i LEFT JOIN leads l ON l.id=i.lead_id LEFT JOIN deals d ON d.customer_id=i.customer_id LEFT JOIN vehicles v ON v.id=coalesce(l.vehicle_id,d.vehicle_id) WHERE 1=1"+activityFilter+' GROUP BY 1 ORDER BY 1 DESC',...activityArgs)
+  const monthly = Object.values(rows.reduce((months,row) => {
+    const month = row.sold_at.slice(0,7)
+    const bucket = months[month] ??= {month,quantity:0,revenue:0,profit:0}
+    bucket.quantity++
+    bucket.revenue += row.revenue
+    bucket.profit += row.profit
+    return months
+  },{}))
+  return {rows,monthly,stock,movement,engagement,interactionActivity,totals:{...totals,overhead,net:totals.profit-overhead}}
+}
