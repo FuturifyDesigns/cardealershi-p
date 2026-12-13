@@ -74,8 +74,12 @@ function App() {
       if (!pollUpdates) {
         events = new EventSource(backend+'/api/events')
         events.addEventListener('catalogue',refresh)
+        events.onerror = () => {
+          if (timer || !active) return
+          timer = setInterval(refresh,120000)
+        }
+        events.addEventListener('open',() => { clearInterval(timer); timer = null })
       } else stopWatching = watchUpdates('/updates',refresh)
-      timer = setInterval(refresh,30000)
     })
     return () => { active = false; events?.close(); stopWatching?.(); clearInterval(timer) }
   },[])
@@ -101,9 +105,10 @@ function App() {
     if (!main.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const mobile = window.matchMedia('(pointer:coarse)').matches
     const context = gsap.context(() => {
-      gsap.from('[data-enter]', mobile
-        ? {opacity:0,y:11,duration:.38,ease:'power2.out',stagger:.05,clearProps:'opacity,transform'}
-        : {opacity:0,y:24,clipPath:'inset(0 0 30% 0)',duration:.72,ease:'power3.out',stagger:.09,clearProps:'opacity,transform,clipPath'})
+      gsap.from('[data-enter]', {
+        opacity:0,y:mobile ? 11 : 22,duration:mobile ? .38 : .62,ease:'power2.out',
+        stagger:mobile ? .05 : .08,clearProps:'opacity,transform',
+      })
     },main)
     return () => context.revert()
   },[route])
@@ -114,8 +119,8 @@ function App() {
   const activeRecord = records.find(item => '/vehicle/'+item.id === route)
   const home = route === '/'
   const listingForm = route === listingFormRoute
-  const showroom = route === '/showroom' || listingForm
-  const publicPage = home || showroom || ['/about','/contact'].includes(route)
+  const showroom = route === '/showroom'
+  const publicPage = home || showroom || listingForm || ['/about','/contact'].includes(route)
   const makeOptions = [...new Set(records.map(item => item.make))].sort()
   const modelOptions = [...new Set(records.filter(item => !filters.make || filters.make === item.make).map(item => item.model))].sort()
   const yearOptions = [...new Set(records.map(item => item.year))].sort((a,b)=>b-a)
@@ -134,7 +139,7 @@ function App() {
       <button className="icon-button mobile-menu" type="button" aria-label={menu ? 'Close menu' : 'Open menu'} aria-expanded={menu} onClick={()=>setMenu(!menu)}>{menu ? <X/> : <Menu/>}</button>
       <nav aria-label="Main navigation" className={menu ? 'open' : ''}>
         <a href="#/" aria-current={home ? 'page' : undefined}>Home</a>
-        <a href="#/showroom" aria-current={showroom ? 'page' : undefined}>Showroom</a>
+        <a href="#/showroom" aria-current={(showroom || listingForm) ? 'page' : undefined}>Showroom</a>
         <a href="#/about" aria-current={route==='/about' ? 'page' : undefined}>About</a>
         <a href="#/contact" aria-current={route==='/contact' ? 'page' : undefined}>Contact</a>
         {!staticPreview && <a href={staffLink} className="portal-link">Staff sign in <ArrowUpRight size={15}/></a>}
@@ -143,26 +148,24 @@ function App() {
     <main id="main-content" tabIndex={-1} ref={main}>
       {home && <Hero/>}
       {showroom && <PageHero heading="Showroom" section="showroom"/>}
-      {showroom && <>
-        <section className="catalogue shell" id="browse" aria-label="Showroom vehicles">
-          <div className="section-heading"><h2>Browse vehicles</h2><div className="showroom-actions"><span>{mode === 'loading' ? 'Loading vehicles' : filtered.length+' '+(filtered.length===1 ? 'vehicle' : 'vehicles')}</span>{!listingForm&&<a className="button outline" href={'#'+listingFormRoute}>List your car <ArrowUpRight size={15}/></a>}</div></div>
-          {['preview','demo','offline'].includes(mode) && <p className="mode-note">{mode === 'preview' ? 'Showroom preview · Sample vehicles' : mode === 'offline' ? 'The showroom connection is unavailable. Please check again shortly.' : 'Demo showroom · Sample vehicles and test enquiries.'}</p>}
-          <div className="filter-bar" aria-label="Showroom filters">
-            {[
-              ['make','Make','All makes',makeOptions],['model','Model','All models',modelOptions],['year','Year from','Any year',yearOptions],
-              ['price','Maximum price','Any price',[[150000,'P150,000'],[300000,'P300,000'],[500000,'P500,000'],[1000000,'P1,000,000']]],
-              ['mileage','Maximum mileage','Any mileage',[[25000,'25,000 km'],[50000,'50,000 km'],[100000,'100,000 km'],[150000,'150,000 km']]],
-              ['condition','Condition','Any condition',[['new','New'],['used','Used']]],
-            ].map(([key,label,placeholder,options])=><label key={key}>{label}<select value={filters[key]} onChange={event=>setFilters({...filters,[key]:event.target.value,...(key==='make' ? {model:''} : {})})}><option value="">{placeholder}</option>{options.map(item=><option key={Array.isArray(item)?item[0]:item} value={Array.isArray(item)?item[0]:item}>{Array.isArray(item)?item[1]:item}</option>)}</select></label>)}
-          </div>
-          <div className="sort-row"><button className="text-button" type="button" onClick={()=>setFilters(initialFilters)} disabled={!Object.values(filters).some(Boolean)}>Clear filters</button><label>Sort by <select value={sort} onChange={e=>setSort(e.target.value)}><option value="recent">Recently listed</option><option value="low">Lowest price</option><option value="high">Highest price</option><option value="mileage">Lowest mileage</option></select></label></div>
-          <div className="cards">{filtered.map(item=><VehicleCard key={item.id} vehicle={item}/>)}</div>
-          {mode !== 'loading' && !filtered.length && <div className="empty">{Object.values(filters).some(Boolean) ? 'No vehicles match these filters.' : 'Coming soon'} {Object.values(filters).some(Boolean) && <button className="text-button" onClick={()=>setFilters(initialFilters)}>Clear filters</button>}</div>}
-        </section>
-      </>}
+      {showroom && <section className="catalogue shell" id="browse" aria-label="Showroom vehicles">
+        <div className="section-heading"><h2>Browse vehicles</h2><div className="showroom-actions"><span>{mode === 'loading' ? 'Loading vehicles' : filtered.length+' '+(filtered.length===1 ? 'vehicle' : 'vehicles')}</span><a className="button outline" href={'#'+listingFormRoute}>Submit a vehicle <ArrowUpRight size={15}/></a></div></div>
+        {['preview','demo','offline'].includes(mode) && <p className="mode-note">{mode === 'preview' ? 'Showroom preview · Sample vehicles' : mode === 'offline' ? 'The showroom connection is unavailable. Please check again shortly.' : 'Demo showroom · Sample vehicles and test enquiries.'}</p>}
+        <div className="filter-bar" aria-label="Showroom filters">
+          {[
+            ['make','Make','All makes',makeOptions],['model','Model','All models',modelOptions],['year','Year from','Any year',yearOptions],
+            ['price','Maximum price','Any price',[[150000,'P150,000'],[300000,'P300,000'],[500000,'P500,000'],[1000000,'P1,000,000']]],
+            ['mileage','Maximum mileage','Any mileage',[[25000,'25,000 km'],[50000,'50,000 km'],[100000,'100,000 km'],[150000,'150,000 km']]],
+            ['condition','Condition','Any condition',[['new','New'],['used','Used']]],
+          ].map(([key,label,placeholder,options])=><label key={key}>{label}<select value={filters[key]} onChange={event=>setFilters({...filters,[key]:event.target.value,...(key==='make' ? {model:''} : {})})}><option value="">{placeholder}</option>{options.map(item=><option key={Array.isArray(item)?item[0]:item} value={Array.isArray(item)?item[0]:item}>{Array.isArray(item)?item[1]:item}</option>)}</select></label>)}
+        </div>
+        <div className="sort-row"><button className="text-button" type="button" onClick={()=>setFilters(initialFilters)} disabled={!Object.values(filters).some(Boolean)}>Clear filters</button><label>Sort by <select value={sort} onChange={e=>setSort(e.target.value)}><option value="recent">Recently listed</option><option value="low">Lowest price</option><option value="high">Highest price</option><option value="mileage">Lowest mileage</option></select></label></div>
+        <div className="cards">{filtered.map(item=><VehicleCard key={item.id} vehicle={item}/>)}</div>
+        {mode !== 'loading' && !filtered.length && <div className="empty">{Object.values(filters).some(Boolean) ? 'No vehicles match these filters.' : 'Coming soon'} {Object.values(filters).some(Boolean) && <button className="text-button" onClick={()=>setFilters(initialFilters)}>Clear filters</button>}</div>}
+      </section>}
       {activeRecord && <VehicleDetail key={activeRecord.id} vehicle={activeRecord} mode={mode} onRequest={kind=>openForm(kind,activeRecord)}/>}
       {route === '/about' && <About brand={brand}/>}
-      {listingForm && <section className="shell listing-form" id="list-your-car" tabIndex={-1} aria-label="List your car"><div><h2>List your car</h2><a className="back-link" href={showroomLink}>Back to vehicles</a></div><RequestForm kind="valuation" mode={mode} inline/></section>}
+      {listingForm && <section className="shell listing-form" id="list-your-car" tabIndex={-1} aria-label="Submit a vehicle"><div><h2>Submit a vehicle</h2><p className="listing-copy">Send photos and details. The Manager reviews the request and publishes approved cars to the showroom in real time.</p><a className="back-link" href={showroomLink}>Back to showroom</a></div><RequestForm kind="valuation" mode={mode} inline/></section>}
       {route === '/contact' && <><PageHero heading="Contact us" section="contact"/><section className="shell sell-page contact-page"><div><h2>Get in touch</h2><ContactDetails brand={brand}/></div><RequestForm kind="contact" mode={mode} inline/></section></>}
       {staticPreview && route.startsWith('/staff') ? <section className="shell empty"><h1>Staff sign in</h1><ComingSoon/><a href={showroomLink}>Browse showroom <ArrowRight size={16}/></a></section> : !publicPage && !activeRecord && <div className="shell empty"><h1>{mode === 'loading' ? 'Loading vehicle' : 'Listing unavailable'}</h1><a href={showroomLink}>Back to showroom <ArrowRight size={16}/></a></div>}
     </main>
@@ -210,7 +213,7 @@ function VehicleDetail({vehicle,mode,onRequest}) {
   </div>
 }
 
-const requestTitles = {enquiry:'Enquire about this vehicle','test-drive':'Request a test drive',reservation:'Request a reservation',valuation:'Submit your vehicle',contact:'Send a message'}
+const requestTitles = {enquiry:'Enquire about this vehicle','test-drive':'Request a test drive',reservation:'Request a reservation',valuation:'Submit a vehicle',contact:'Send a message'}
 function RequestDialog({form,close,mode}) {
   const dialog = useRef(null)
   useEffect(()=>{dialog.current?.showModal()},[])
@@ -241,12 +244,12 @@ function RequestForm({kind,record,mode,inline=false}) {
   return <form className="request-form" onSubmit={submit}>
     {!(inline&&kind==='valuation')&&<h2>{requestTitles[kind]}</h2>}
     {record && <p>{vehicleName(record)}</p>}
-    {kind==='valuation' && inline && <label>What would you like?<select name="kind"><option value="valuation">Get a valuation</option><option value="consignment">Ask about consignment</option></select></label>}
+    {kind==='valuation' && inline && <label>Submission type<select name="kind"><option value="consignment">List my car in the showroom</option><option value="valuation">Request a valuation only</option></select></label>}
     <label>Full name<input name="name" autoComplete="name" required maxLength="140"/></label>
     <div className="form-columns"><label>Email<input name="email" type="email" autoComplete="email" maxLength="254"/></label><label>Telephone<input name="phone" type="tel" autoComplete="tel" maxLength="36"/></label></div>
     <p className="field-hint">Provide at least one contact method.</p>
     {['reservation','test-drive'].includes(kind) && <label>Preferred date<input type="date" name="requested_at" min={today()} required/></label>}
-    {kind==='valuation' && inline && <><label>Vehicle details<textarea name="car_details" required maxLength="1000" placeholder="Make, model, year, mileage and condition"/></label><label>Vehicle photos<input name="files" type="file" accept="image/png,image/jpeg,image/webp" multiple required/></label><p className="field-hint">Up to 8 JPEG, PNG or WebP images, 5 MB each.</p></>}
+    {kind==='valuation' && inline && <><label>Vehicle details<textarea name="car_details" required maxLength="1000" placeholder="Make, model, year, mileage and condition"/></label><label>Vehicle photos<input name="files" type="file" accept="image/png,image/jpeg,image/webp" multiple required/></label><p className="field-hint">Upload up to 8 JPEG, PNG or WebP files (5 MB each). Image links are not accepted. Approved listings appear in the showroom after review.</p></>}
     <label>Message {kind!=='contact' && <span className="optional">(optional)</span>}<textarea name="message" required={kind==='contact'} maxLength="3000" rows="3"/></label>
     <input className="honeypot" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true"/>
     <Notice error>{error}</Notice>

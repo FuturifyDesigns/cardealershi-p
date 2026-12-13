@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path'
 import { once } from 'node:events'
 import { all, one, run, insert, update, transaction, audit, digest, random, hashPassword, verifyPassword, settings, today, demo, uploads, saveBackup } from './db.mjs'
 import { assert, validate, fields, email, date, choice, isSellerRequest, catalog, visible, permissions } from './fields.mjs'
-import { dealSummary, saveRecord, removeInstalment, report, reviewSellerRequest } from './business.mjs'
+import { dealSummary, saveRecord, removeInstalment, removeVehicle, report, reviewSellerRequest } from './business.mjs'
 import { sendPdf, sendDocument, sendWorkbook, money } from './documents.mjs'
 import { refreshReminders, sendEmail, smtpReady } from './reminders.mjs'
 
@@ -19,7 +19,14 @@ const publicPath = resolve('dist')
 const subscribers = new Map()
 const updates = {catalogue:{revision:random(),waiters:new Set()},staff:{revision:random(),waiters:new Set()}}
 const dummyPassword = hashPassword(random())
-const limiter = (limit,windowMs) => rateLimit({limit,windowMs,standardHeaders:'draft-8',legacyHeaders:false,message:{error:'Too many requests. Please try again later.'}})
+const testRuntime = process.env.NODE_ENV === 'test'
+const limiter = (limit,windowMs) => rateLimit({
+  limit: testRuntime ? Math.max(limit,250) : limit,
+  windowMs,
+  standardHeaders:'draft-8',
+  legacyHeaders:false,
+  message:{error:'Too many requests. Please try again later.'},
+})
 const upload = multer({storage:multer.memoryStorage(),limits:{files:8,fileSize:5*1024*1024,fields:16,fieldSize:5000}})
 const types = {'jpg':'image/jpeg','png':'image/png','webp':'image/webp'}
 if (process.env.TRUST_PROXY) app.set('trust proxy',Number(process.env.TRUST_PROXY))
@@ -115,7 +122,7 @@ app.get('/api/events',(req,res) => {
   const session = findSession(req)
   const signedIn = session && one('SELECT token FROM sessions WHERE token=? AND expires>?',session,Date.now())
   subscribers.set(res,Boolean(signedIn))
-  const timer = setInterval(() => res.write(': keepalive\n\n'),25000)
+  const timer = setInterval(() => res.write(': keepalive\n\n'),45000)
   res.on('close',() => { clearInterval(timer); subscribers.delete(res) })
 })
 app.get('/api/media/:filename',(req,res) => {
@@ -123,14 +130,18 @@ app.get('/api/media/:filename',(req,res) => {
   assert(mediaFilename.test(filename),'Image not found',404)
   const url = '/api/media/'+filename
   const listed = catalog().some(vehicle => vehicle.photos.includes(url)) || publicBrand().logo === url
-  if (listed) return res.type(types[filename.split('.').at(-1)]).sendFile(join(uploads,filename))
+  const send = () => {
+    res.set('Cache-Control', listed ? 'public, max-age=86400, immutable' : 'private, no-store')
+    res.type(types[filename.split('.').at(-1)]).sendFile(join(uploads,filename))
+  }
+  if (listed) return send()
   return loginRequired(req,res,() => {
     const records = visible('leads',req.staff).filter(() => req.staff.role !== 'accountant')
     const accessible = ['owner','manager'].includes(req.staff.role) ||
       records.some(record => JSON.parse(record.photos).includes(url)) ||
       visible('vehicles',req.staff).some(record => JSON.parse(record.photos).includes(url))
     assert(accessible,'Image not found',404)
-    res.type(types[filename.split('.').at(-1)]).sendFile(join(uploads,filename))
+    send()
   })
 })
 app.post('/api/requests',limiter(12,60*60*1000),upload.array('files',8),(req,res) => {
@@ -251,7 +262,7 @@ app.get('/api/staff/reminders',async (req,res) => {
   }
   res.json(reminders.sort((a,b)=>a.date.localeCompare(b.date)))
 })
-app.post('/api/staff/seller-requests/:id/review',allow('manager'),(req,res) => {
+app.post('/api/staff/seller-requests/:id/review',allow('owner','manager'),(req,res) => {
   const decision = choice('publish','decline')(req.body?.decision)
   const result = reviewSellerRequest(req.staff,idOf(req),decision,req.body?.vehicle)
   if (result.vehicleId) event('catalogue')
@@ -325,6 +336,12 @@ app.delete('/api/staff/records/instalments/:id',allow('owner','manager','account
   removeInstalment(req.staff,idOf(req))
   res.json({ok:true})
 })
+app.delete('/api/staff/records/vehicles/:id',allow('owner','manager'),(req,res) => {
+  const result = removeVehicle(req.staff,idOf(req))
+  if (result.catalogue) event('catalogue')
+  event('change')
+  res.json({ok:true})
+})
 app.post('/api/staff/records/:table',(req,res) => save(req,res))
 app.patch('/api/staff/records/:table/:id',(req,res) => save(req,res,idOf(req)))
 function save(req,res,id) {
@@ -347,7 +364,7 @@ app.get(['/','/admin'],(req,res) => {
   if (!existsSync(join(publicPath,'index.html'))) return res.status(503).send('Build the frontend first with npm run build.')
   res.sendFile(join(publicPath,'index.html'))
 })
-app.use(express.static(publicPath))
+app.use(express.static(publicPath,{maxAge:demo ? 0 : '7d',immutable:!demo}))
 app.use((error,req,res,next) => {
   if (res.headersSent) return next(error)
   const constraint = /constraint failed/i.test(error.message)

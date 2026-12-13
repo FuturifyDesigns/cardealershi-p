@@ -27,8 +27,8 @@ export function About({brand}){
   return <>
     <PageHero heading="About us" section="about"/>
     <section className="shell editorial" aria-label="About Motorhouse">
-      <div><h2>A place to start your next drive.</h2><p>{brand.name} is a vehicle showroom based in {brand.location}. Browse the collection, ask about a vehicle or arrange a viewing.</p><a href={showroomLink} className="button outline">Explore the showroom <ArrowUpRight size={17}/></a></div>
-      <img src={asset('/cars/hero.jpg')} alt="Silver SUV parked against a wooded hillside"/>
+      <div><h2>Prepared stock, clear process.</h2><p>{brand.name} prepares vehicles for viewing in {brand.location}. The showroom is updated as stock is approved, so buyers see what is actually available.</p><a href={showroomLink} className="button outline">Open the showroom <ArrowUpRight size={17}/></a></div>
+      <img src={asset('/cars/hero.jpg')} alt="Silver SUV parked against a wooded hillside" loading="eager" decoding="async" fetchPriority="high"/>
     </section>
   </>
 }

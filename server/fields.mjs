@@ -51,8 +51,11 @@ const ref = (table, required = false) => value => {
   return id
 }
 export const photos = value => {
-  assert(Array.isArray(value) && value.length <= 8 && value.every(item =>
-    typeof item === 'string' && /^\/(?:cars\/[a-z-]+\.jpg|api\/media\/[a-f0-9]{64}\.(jpg|webp|png))$/.test(item)), 'Upload up to eight images')
+  assert(Array.isArray(value) && value.length <= 8, 'Upload up to eight image files')
+  assert(value.every(item => typeof item === 'string' && !/^https?:\/\//i.test(item) && !item.includes('://')),
+    'Upload image files only. Image links are not allowed')
+  assert(value.every(item => /^\/(?:cars\/[a-z-]+\.jpg|api\/media\/[a-f0-9]{64}\.(jpg|webp|png))$/.test(item)),
+    'Upload image files only. Image links are not allowed')
   return JSON.stringify(value)
 }
 const t = string

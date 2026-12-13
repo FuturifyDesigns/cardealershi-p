@@ -37,7 +37,7 @@ export function watchUpdates(path,refresh,unauthorized){
         if(error.status===401&&unauthorized){unauthorized(error);return}
         await new Promise(resolve=>{
           function resume(){signal.removeEventListener('abort',resume);resolve()}
-          retry=setTimeout(resume,2000)
+          retry=setTimeout(resume,8000)
           signal.addEventListener('abort',resume,{once:true})
         })
       }

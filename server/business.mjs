@@ -2,7 +2,7 @@ import { all, one, run, transaction, insert, update, audit, today } from './db.m
 import { assert, fields, isSellerRequest, validate, visible } from './fields.mjs'
 
 export function reviewSellerRequest(staff,id,decision,body) {
-  assert(staff.role === 'manager','Only the Manager can review seller requests',403)
+  assert(['owner','manager'].includes(staff.role),'Only the Owner or Manager can review seller requests',403)
   return transaction(() => {
     const lead = one('SELECT * FROM leads WHERE id=?',id)
     assert(lead && isSellerRequest(lead.kind),'Seller request not found',404)
@@ -75,6 +75,9 @@ export function saveRecord(table, staff, id, changes) {
       const commitment = id && one("SELECT stage FROM deals WHERE vehicle_id=? AND stage IN ('reserved','sold')",id)
       assert(!commitment || !changes.status || changes.status === commitment.stage,'Change availability from the linked deal')
       assert(next.status !== 'sold' || commitment?.stage === 'sold' || old?.status === 'sold','Finalise a sale from Sales & quotes')
+      if (['available','reserved'].includes(next.status)) {
+        assert(JSON.parse(next.photos || '[]').length,'Upload at least one image file for showroom vehicles')
+      }
     }
     if (table === 'payments' || table === 'instalments') {
       const deal = one('SELECT * FROM deals WHERE id=?',next.deal_id)
@@ -140,6 +143,24 @@ export function removeInstalment(staff,id) {
     assert(one('SELECT id FROM instalments WHERE id=?',id),'Instalment not found',404)
     run('DELETE FROM instalments WHERE id=?',id)
     audit(staff,'remove','instalments',id)
+  })
+}
+
+export function removeVehicle(staff,id) {
+  assert(['owner','manager'].includes(staff.role),'Only the Owner or Manager can delete showroom vehicles',403)
+  return transaction(() => {
+    const vehicle = one('SELECT * FROM vehicles WHERE id=?',id)
+    assert(vehicle,'Vehicle not found',404)
+    assert(!['reserved','sold'].includes(vehicle.status),'Reserved or sold vehicles cannot be deleted',409)
+    assert(!one("SELECT id FROM deals WHERE vehicle_id=? AND stage IN ('reserved','sold')",id),'Clear the linked sale before deleting this vehicle',409)
+    assert(!one("SELECT id FROM orders WHERE vehicle_id=? AND status='received'",id),'A received purchase order is linked to this vehicle',409)
+    run("UPDATE deals SET stage='cancelled' WHERE vehicle_id=? AND stage IN ('quote','negotiating')",id)
+    run('UPDATE leads SET vehicle_id=NULL WHERE vehicle_id=?',id)
+    run("UPDATE orders SET vehicle_id=NULL WHERE vehicle_id=? AND status<>'received'",id)
+    run('DELETE FROM expenses WHERE vehicle_id=?',id)
+    run('DELETE FROM vehicles WHERE id=?',id)
+    audit(staff,'delete','vehicles',id,vehicle.status)
+    return {catalogue:true}
   })
 }
 

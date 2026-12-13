@@ -38,12 +38,16 @@ export default function Staff({brand}) {
   useEffect(()=>{
     if(!staff)return
     const sync=()=>refresh().catch(handle)
+    let timer
     sync()
     const stream=staff.pollUpdates ? null : new EventSource(backend+'/api/events')
     stream?.addEventListener('change',sync)
     stream?.addEventListener('catalogue',sync)
+    if(stream){
+      stream.onerror=()=>{if(timer)return;timer=setInterval(sync,120000)}
+      stream.addEventListener('open',()=>{clearInterval(timer);timer=null})
+    }
     const stopWatching=staff.pollUpdates ? watchUpdates('/staff/updates',sync,handle) : null
-    const timer=setInterval(sync,30000)
     return ()=>{stream?.close();stopWatching?.();clearInterval(timer)}
   },[staff])
   useEffect(()=>{
@@ -75,7 +79,7 @@ export default function Staff({brand}) {
   const tabs=[
     ['overview','Overview',LayoutDashboard],
     ...Object.entries(modules).filter(([key])=>data[key]).map(([key,item])=>[key,item.label,icons[key]]),
-    ...(staff.role==='manager'?[['seller-requests','Sell-car requests',CarFront]]:[]),
+    ...(['owner','manager'].includes(staff.role)?[['seller-requests','Showroom submissions',CarFront]]:[]),
     ['reminders','Reminders',Bell],
     ...(['owner','manager','accountant'].includes(staff.role)?[['reports','Reports',Gauge]]:[]),
     ...(['owner','manager'].includes(staff.role)?[['audit','Audit trail',ShieldCheck]]:[]),
@@ -85,7 +89,7 @@ export default function Staff({brand}) {
   const sellerQueue=active==='seller-requests'
   const table=sellerQueue?'leads':active
   const info=modules[table]
-  const rows=data[table]?.filter(item=>sellerQueue ? isSellerRequest(item.kind) : table!=='leads' || staff.role!=='manager' || !isSellerRequest(item.kind))
+  const rows=data[table]?.filter(item=>sellerQueue ? isSellerRequest(item.kind) : table!=='leads' || !['owner','manager'].includes(staff.role) || !isSellerRequest(item.kind))
   const open=(section,record)=>setEditor({section,record})
   async function changed(message='Changes saved'){await refresh();setEditor(null);setToast(message)}
   return <div className="staff-app">

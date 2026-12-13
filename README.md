@@ -12,20 +12,22 @@ Install Node.js 24 or later, then run:
 
 Open [the showroom](http://127.0.0.1:4173/) or [staff sign-in](http://127.0.0.1:4173/admin). The demo uses its own local database and binds to localhost. Use fictional contacts only. It seeds three sample vehicles and four staff roles on first run.
 
-| Role | Demo address | Demo password |
-| --- | --- | --- |
-| Owner / Administrator | owner@motorhouse.demo | Motorhouse!Demo-Owner27 |
-| Manager | manager@motorhouse.demo | Motorhouse!Demo-Manager27 |
-| Accountant | accountant@motorhouse.demo | Motorhouse!Demo-Accounts27 |
-| Salesperson | sales@motorhouse.demo | Motorhouse!Demo-Sales27 |
+| Role | Demo address | Demo password | Responsibility |
+| --- | --- | --- | --- |
+| Owner / Administrator | owner@motorhouse.demo | Motorhouse!Demo-Owner27 | Branding, full operations, showroom stock, and showroom submission review |
+| Manager | manager@motorhouse.demo | Motorhouse!Demo-Manager27 | Showroom stock, showroom submissions, purchase orders, sales coordination, staff accounts |
+| Accountant | accountant@motorhouse.demo | Motorhouse!Demo-Accounts27 | Payments, instalments, expenses and reports |
+| Salesperson | sales@motorhouse.demo | Motorhouse!Demo-Sales27 | Assigned buyer leads, customers and deals |
 
-In Staff accounts, Managers create Accountant and Salesperson accounts, assign either role, and disable access. Owner and Manager credentials are provisioned by the deployment operator. New users can change their temporary passwords under Settings. The owner also controls branding. Salespeople see their assigned leads, customers and deals. Managers coordinate the showroom, purchase orders and sales. Accountants manage payment and instalment records, expenses and reports. The owner retains operational and reporting access.
+There is no separate Sell Your Car page. Public visitors submit a car from Showroom → Submit a vehicle. Owner or Manager opens Showroom submissions, reviews the private photos, enters listing details, and chooses Approve & publish. The vehicle appears in the public showroom immediately over the live catalogue feed. Owner or Manager also have full showroom CRUD under Staff → Showroom (add, edit, hide/status changes, and delete when the vehicle is not reserved or sold). Photos must be uploaded as image files; image URLs/links are rejected. Live updates use server-sent events, with a slow fallback poll only if the live connection drops, to stay within free-plan bandwidth limits.
+
+In Staff accounts, Managers create Accountant and Salesperson accounts, assign either role, and disable access. Owner and Manager credentials are provisioned by the deployment operator. New users can change their temporary passwords under Settings.
 
 ## Dealership workflow
 
 1. Add a supplier, create an incoming vehicle and link it to a purchase order. Receiving the order copies its acquisition cost and supplier to the vehicle and makes incoming stock available.
 2. Record transport, repairs and preparation as vehicle expenses. Operating expenses can be entered without a vehicle. Actual vehicle profit is the final sale price less purchase cost and the vehicle's recorded expenses.
-3. Assign website requests to a salesperson. Open a lead to create or link a customer, schedule a follow-up and log contacts. Valuation and consignment photos stay within the staff portal. Visitors submit a car using List your car on the public Showroom page. The Manager opens Sell-car requests, reviews the private submission, enters the listing details, and chooses Approve & publish. The approved vehicle appears in the public showroom automatically. The Manager can also add vehicles directly from Staff → Showroom. Declining a request leaves it private.
+3. Assign website requests to a salesperson. Open a lead to create or link a customer, schedule a follow-up and log contacts. Valuation and consignment photos stay within the staff portal. Visitors submit a car using Submit a vehicle on the public Showroom page. The Owner or Manager opens Showroom submissions, reviews the private submission, enters the listing details, and chooses Approve & publish. The approved vehicle appears in the public showroom automatically. They can also add vehicles directly from Staff → Showroom. Declining a request leaves it private.
 4. Create a quote, record negotiation terms and reserve or finalise the deal. A confirmed reservation changes public availability immediately. A final sale removes the vehicle from public stock.
 5. Record deposits and subsequent payments against the deal. Instalment schedule amounts represent the agreed total and payments are applied oldest-first. A deposit therefore reduces the earliest scheduled amount. To show the customer's deposit separately on a schedule, enter a first instalment in the amount of the deposit.
 6. Download branded quotations, contracts, receipts, customer statements or purchase orders from their corresponding records. Review the agreed terms before printing a sales contract. Reports support date, vehicle, salesperson and supplier filters and Excel/PDF exports.

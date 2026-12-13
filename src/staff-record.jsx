@@ -95,6 +95,15 @@ export function RecordDialog({section,record,staff,data,close,changed,open}){
     try{await api('/staff/records/instalments/'+record.id,{method:'DELETE'});await changed('Instalment removed')}
     catch(error){setError(error.message)}
   }
+  async function removeVehicle(){
+    if(!window.confirm('Delete this vehicle from the showroom? This cannot be undone.'))return
+    setError('');setBusy(true)
+    try{
+      await api('/staff/records/vehicles/'+record.id,{method:'DELETE'})
+      await changed('Vehicle deleted from the showroom')
+    }catch(error){setError(error.message)}
+    finally{setBusy(false)}
+  }
   async function contact(event){
     event.preventDefault()
     setError('');setBusy(true)
@@ -118,7 +127,7 @@ export function RecordDialog({section,record,staff,data,close,changed,open}){
     {publishDraft&&<div className="notice"><strong>Submitted details</strong><p className="preserve">{record.car_details}</p><span>Only the listing fields and selected photos will appear in the showroom.</span></div>}
     {sellerLead&&<section className="record-actions" aria-label="Seller request review">
       {record.vehicle_id&&<button type="button" className="button outline" onClick={()=>open('vehicles',find(data,'vehicles',record.vehicle_id))}>Open showroom listing</button>}
-      {pendingSellerReview&&staff.role==='manager'&&<>
+      {pendingSellerReview&&['owner','manager'].includes(staff.role)&&<>
         <button type="button" className="button dark" onClick={()=>open('vehicles',{sellerRequest:record.id,photos:record.photos,car_details:record.car_details})}>Prepare showroom listing</button>
         <button type="button" className="button outline" onClick={declineSellerRequest} disabled={busy}>Decline request</button>
       </>}
@@ -132,14 +141,19 @@ export function RecordDialog({section,record,staff,data,close,changed,open}){
         return <label key={key} className={['textarea','photos'].includes(field.type)?'wide':''}>{fieldLabel(key)}
           {field.type==='textarea'?<textarea {...common} rows="3"/>:field.type==='photos'?<>
             <Photos paths={paths} remove={readonly?null:index=>setPaths(paths.filter((_,i)=>i!==index))}/>
-            {!readonly&&!publishDraft&&<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={event=>setFiles([...event.target.files])}/>}
+            {!readonly&&!publishDraft&&<>
+              <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={event=>setFiles([...event.target.files])}/>
+              <p className="field-hint">Upload JPEG, PNG or WebP files only. Image links are not accepted.</p>
+            </>}
           </>:values?<select {...common}><option value="">Select {fieldLabel(key).toLowerCase()}</option>{values.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>:
           <input {...common} type={field.type==='money'?'number':field.type} {...limits} maxLength={key==='vin'?24:field.type==='email'?254:undefined} step={field.type==='money'?'.01':undefined}/>}
         </label>
       })}</div>
       {section==='leads'&&<Photos paths={paths}/>}
       {!readonly&&<div className="record-actions"><button className="button dark" disabled={busy}>{busy?'Saving…':publishDraft?'Approve & publish':'Save record'}</button>
-        {section==='instalments'&&record?.id&&<button type="button" className="button outline" onClick={remove}>Remove instalment</button>}</div>}
+        {section==='instalments'&&record?.id&&<button type="button" className="button outline" onClick={remove}>Remove instalment</button>}
+        {section==='vehicles'&&record?.id&&!publishDraft&&['owner','manager'].includes(staff.role)&&!['reserved','sold'].includes(record.status)&&
+          <button type="button" className="button outline" onClick={removeVehicle} disabled={busy}>Delete vehicle</button>}</div>}
     </form>
     {record?.id&&<div className="record-extras">
       {section==='orders'&&<Document type="purchase-order" id={record.id}>Purchase order</Document>}
