@@ -11,6 +11,7 @@ import { assert, visible } from './fields.mjs'
 
 export const money = value => 'BWP '+(value/100).toLocaleString('en-BW',{minimumFractionDigits:2,maximumFractionDigits:2})
 export const roles = ['owner','manager','accountant','sales']
+const reference = (kind,id) => `${kind}-${new Date().getFullYear()}-${String(id).padStart(5,'0')}`
 
 function exportLogo(brand) {
   const custom = brand.logo?.match(/^\/api\/media\/([a-f0-9]{64}\.(?:png|jpg))$/)
@@ -46,10 +47,10 @@ export function sendDocument(response,staff,type,id,format='pdf') {
   if (type === 'purchase-order') {
     assert(visible('orders',staff,id).length && staff.role !== 'sales','Order not found',404)
     const order = one('SELECT o.*,s.name AS supplier,s.email AS email FROM orders o JOIN suppliers s ON s.id=o.supplier_id WHERE o.id=?',id)
-    return send('Purchase order','PO-'+id,[
+    return send('Purchase order',reference('PO',id),[
       ['Supplier',order.supplier],['Supplier email',order.email],['Order status',order.status],
-      ['Vehicle or items',order.description],['Cost',money(order.cost)],['Expected delivery',order.delivery_date],['Notes',order.notes],
-      ['Approved by','Name and signature ______________________________   Date __________'],
+      ['Vehicle or items',order.description],['Order value',money(order.cost)],['Expected delivery',order.delivery_date],['Notes',order.notes || 'No additional notes'],
+      ['Authorisation','Approved by: ______________________________   Date: __________'],
     ])
   }
   assert(['quotation','sales-contract','receipt','statement'].includes(type),'Document not found',404)
@@ -63,28 +64,29 @@ export function sendDocument(response,staff,type,id,format='pdf') {
     ['Customer',deal.customer],['Contact',[deal.email,deal.phone].filter(Boolean).join('  |  ')],
     ['Vehicle',[deal.year,deal.make,deal.model].join(' ')],['VIN',deal.vin],
   ]
-  if (payment) return send('Payment receipt','REC-'+id,[
+  if (payment) return send('Payment receipt',reference('REC',id),[
     ...common,['Payment date',payment.created_at.slice(0,10)],['Received',money(payment.amount)],['Method',payment.method],
     ['Payment type',payment.kind],['Reference',payment.reference],['Outstanding balance',money(balance)],
   ])
-  if (type === 'statement') return send('Customer payment statement','STM-'+id,[
+  if (type === 'statement') return send('Customer payment statement',reference('STM',id),[
     ...common,['Agreed amount',money(deal.agreed)],['Total paid',money(paid)],['Outstanding',money(balance)],['Overdue',money(overdue)],
     ...payments.map(p => ['Payment #'+p.id,p.created_at.slice(0,10)+' | '+p.kind+' | '+p.method+' | '+money(p.amount)]),
     ...schedule.map(item => ['Due '+item.due_date,money(item.amount)+' scheduled, '+money(item.remaining)+' outstanding ('+item.status+')']),
   ])
   if (type === 'sales-contract') {
     assert(deal.stage === 'sold','Finalise the sale before generating its contract',409)
-    return send('Vehicle sales contract','SALE-'+id,[
+    return send('Vehicle sales contract',reference('SALE',id),[
       ...common,['Sale date',deal.sold_at],['Mileage and condition',deal.mileage+' km, '+deal.condition],
       ['Agreed sale price',money(deal.agreed)],['Payment terms',deal.payment_type],['Paid and balance',money(paid)+' paid | '+money(balance)+' outstanding'],
-      ['Agreed terms and conditions',deal.notes],...schedule.map(i => ['Scheduled due date',i.due_date+' | '+money(i.amount)]),
+      ['Terms and conditions',deal.notes || 'The vehicle is sold subject to the agreed payment terms and dealership verification of the information supplied.'],...schedule.map(i => ['Scheduled due date',i.due_date+' | '+money(i.amount)]),
       ['Buyer signature','___________________________________________   Date __________'],
       ['Dealership representative','___________________________________________   Date __________'],
     ])
   }
-  return send('Vehicle quotation','QUOTE-'+id,[
-    ...common,['Quoted price',money(deal.agreed)],['Payment option',deal.payment_type],['Validity and terms',deal.notes],
-    ['Next step','Contact the dealership to confirm availability and accept the quote.'],
+  return send('Vehicle quotation',reference('QUOTE',id),[
+    ...common,['Quoted price',money(deal.agreed)],['Payment option',deal.payment_type],['Quote validity','Valid for 7 days from the issue date, subject to vehicle availability.'],
+    ['Terms and notes',deal.notes || 'Price excludes any separately agreed registration, licensing or finance charges.'],
+    ['Next step','Contact Santa Motors to confirm availability, arrange a viewing and accept this quotation.'],
   ])
 }
 

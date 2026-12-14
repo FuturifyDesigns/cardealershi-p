@@ -6,6 +6,7 @@ import { linkCustomer, manageTeam, passwordChange, remindStaff, reviewSubmission
 
 const money = (value: number) =>
   "BWP " + (value / 100).toLocaleString("en-BW", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const reference = (kind: string, id: number) => `${kind}-${new Date().getFullYear()}-${String(id).padStart(5, "0")}`;
 
 async function brand(admin: ReturnType<typeof requireStaff> extends Promise<infer T> ? T["admin"] : never) {
   const { data } = await admin.from("settings").select("value").eq("key", "brand").maybeSingle();
@@ -79,10 +80,10 @@ Deno.serve(async (req) => {
         assert(staff.role !== "sales" && (await visible(admin, "orders", staff, id)).length, "Order not found", 404);
         const { data: order } = await admin.from("orders").select("*").eq("id", id).single();
         const { data: supplier } = await admin.from("suppliers").select("name,email").eq("id", order.supplier_id).single();
-        return exportDocument("Purchase order", "PO-" + id, [
+        return exportDocument("Purchase order", reference("PO", id), [
           ["Supplier", supplier?.name], ["Supplier email", supplier?.email], ["Order status", order.status],
-          ["Vehicle or items", order.description], ["Cost", money(order.cost)], ["Expected delivery", order.delivery_date], ["Notes", order.notes],
-          ["Approved by", "Name and signature ______________________________   Date __________"],
+          ["Vehicle or items", order.description], ["Order value", money(order.cost)], ["Expected delivery", order.delivery_date], ["Notes", order.notes || "No additional notes"],
+          ["Authorisation", "Approved by: ______________________________   Date: __________"],
         ], brandInfo, today(), format, cors);
       }
       if (!["quotation", "sales-contract", "receipt", "statement"].includes(type)) throw httpError("Document not found", 404);
@@ -104,11 +105,11 @@ Deno.serve(async (req) => {
         ["Vehicle", [vehicle.year, vehicle.make, vehicle.model].join(" ")], ["VIN", vehicle.vin],
       ];
       let title = "Vehicle quotation";
-      let ref = "QUOTE-" + dealId;
+      let ref = reference("QUOTE", dealId);
       let lines: [string, unknown][] = [];
       if (payment) {
         title = "Payment receipt";
-        ref = "REC-" + id;
+        ref = reference("REC", id);
         lines = [
           ...common, ["Payment date", String(payment.created_at).slice(0, 10)], ["Received", money(payment.amount as number)],
           ["Method", payment.method], ["Payment type", payment.kind], ["Reference", payment.reference],
@@ -116,7 +117,7 @@ Deno.serve(async (req) => {
         ];
       } else if (type === "statement") {
         title = "Customer payment statement";
-        ref = "STM-" + dealId;
+        ref = reference("STM", dealId);
         lines = [
           ...common, ["Agreed amount", money(deal.agreed)], ["Total paid", money(summary.paid)], ["Outstanding", money(summary.balance)],
           ["Overdue", money(summary.overdue)],
@@ -126,20 +127,21 @@ Deno.serve(async (req) => {
       } else if (type === "sales-contract") {
         assert(deal.stage === "sold", "Finalise the sale before generating its contract", 409);
         title = "Vehicle sales contract";
-        ref = "SALE-" + dealId;
+        ref = reference("SALE", dealId);
         lines = [
           ...common, ["Sale date", deal.sold_at], ["Mileage and condition", vehicle.mileage + " km, " + vehicle.condition],
           ["Agreed sale price", money(deal.agreed)], ["Payment terms", deal.payment_type],
           ["Paid and balance", money(summary.paid) + " paid | " + money(summary.balance) + " outstanding"],
-          ["Agreed terms and conditions", deal.notes],
+          ["Terms and conditions", deal.notes || "The vehicle is sold subject to the agreed payment terms and dealership verification of the information supplied."],
           ...summary.schedule.map((i) => ["Scheduled due date", i.due_date + " | " + money(i.amount)]),
           ["Buyer signature", "___________________________________________   Date __________"],
           ["Dealership representative", "___________________________________________   Date __________"],
         ];
       } else {
         lines = [
-          ...common, ["Quoted price", money(deal.agreed)], ["Payment option", deal.payment_type], ["Validity and terms", deal.notes],
-          ["Next step", "Contact the dealership to confirm availability and accept the quote."],
+          ...common, ["Quoted price", money(deal.agreed)], ["Payment option", deal.payment_type], ["Quote validity", "Valid for 7 days from the issue date, subject to vehicle availability."],
+          ["Terms and notes", deal.notes || "Price excludes any separately agreed registration, licensing or finance charges."],
+          ["Next step", "Contact Santa Motors to confirm availability, arrange a viewing and accept this quotation."],
         ];
       }
       return exportDocument(title, ref, lines, brandInfo, today(), format, cors);

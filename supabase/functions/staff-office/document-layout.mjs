@@ -12,25 +12,44 @@ export function documentContact(brand) {
 }
 
 export function drawPdf(document,{brand,logo,title,reference,generated,lines}) {
+  const pageRight = document.page.width - 50
   if (logo) document.image(logo,50,35,{fit:[131,64]})
-  const contactX = logo ? 207 : 50
-  document.font('Helvetica-Bold').fontSize(19).fillColor('#'+INK).text(brand.name,contactX,43,{width:document.page.width-contactX-50})
-  const contact = documentContact(brand)
-  if (contact) document.font('Helvetica').fontSize(9).fillColor('#'+MUTED).text(contact,{width:document.page.width-contactX-50})
-  document.moveTo(50,119).lineTo(document.page.width-50,119).lineWidth(1.5).stroke('#'+RED)
-  document.font('Helvetica-Bold').fontSize(23).fillColor('#'+INK).text(title,50,144)
-  document.font('Helvetica').fontSize(10).fillColor('#'+MUTED).text(reference+'  |  '+generated).moveDown(1.25)
-  for (const [label,value] of lines) {
-    if (document.y > document.page.height-100) document.addPage()
-    document.font('Helvetica-Bold').fontSize(10).fillColor('#'+INK).text(label)
-    document.font('Helvetica').fontSize(10.5).fillColor('#'+MUTED).text(String(value ?? '-')).moveDown(.62)
+  // A subtle centred watermark keeps the document branded without reducing readability.
+  if (logo) {
+    document.save().opacity(0.055).image(logo, document.page.width / 2 - 105, document.page.height / 2 - 105, { fit: [210, 210], align: 'center', valign: 'center' }).restore()
   }
+  const contactX = logo ? 207 : 50
+  document.font('Helvetica-Bold').fontSize(19).fillColor('#'+INK).text(brand.name,contactX,40,{width:pageRight-contactX})
+  const contact = documentContact(brand)
+  if (contact) document.font('Helvetica').fontSize(9).fillColor('#'+MUTED).text(contact,{width:pageRight-contactX})
+  document.moveTo(50,119).lineTo(pageRight,119).lineWidth(1.5).stroke('#'+RED)
+  document.roundedRect(50,138,document.page.width-100,62,6).fillAndStroke('#F4F6F8','#DDE3E8')
+  document.font('Helvetica-Bold').fontSize(22).fillColor('#'+INK).text(title,66,155,{width:300})
+  document.font('Helvetica-Bold').fontSize(9).fillColor('#'+MUTED).text('DOCUMENT REFERENCE',390,151)
+  document.font('Helvetica-Bold').fontSize(12).fillColor('#'+RED).text(reference,390,165)
+  document.font('Helvetica').fontSize(8.5).fillColor('#'+MUTED).text('ISSUED '+generated,390,181)
+  document.y = 225
+  document.font('Helvetica-Bold').fontSize(9).fillColor('#'+MUTED).text('DOCUMENT DETAILS',50,document.y)
+  document.moveTo(50,document.y+15).lineTo(pageRight,document.y+15).lineWidth(.6).stroke('#'+RED)
+  document.y += 27
+  for (let index=0; index<lines.length; index++) {
+    const [label,value] = lines[index]
+    const text = String(value ?? '-')
+    const height = Math.max(30, document.heightOfString(text,{width:pageRight-210}) + 18)
+    if (document.y + height > document.page.height-92) { document.addPage(); document.y=55 }
+    if (index % 2 === 0) document.rect(50,document.y-5,pageRight-50,height).fill('#FAFBFC')
+    document.font('Helvetica-Bold').fontSize(9.5).fillColor('#'+INK).text(label,64,document.y+4,{width:135})
+    document.font('Helvetica').fontSize(10).fillColor('#'+MUTED).text(text,210,document.y+4,{width:pageRight-226})
+    document.y += height
+  }
+  document.moveTo(50,document.y+8).lineTo(pageRight,document.y+8).lineWidth(.6).stroke('#DDE3E8')
   const pages = document.bufferedPageRange()
   for (let page=pages.start;page<pages.start+pages.count;page++) {
     document.switchToPage(page)
     const bottom = document.page.margins.bottom
     document.page.margins.bottom = 0
-    document.font('Helvetica').fontSize(8).fillColor('#'+MUTED).text(brand.name+'  |  '+reference+'  |  '+(page+1),50,document.page.height-35,{lineBreak:false})
+    document.font('Helvetica').fontSize(8).fillColor('#'+MUTED).text(brand.name+'  |  '+reference+'  |  Confidential business document',50,document.page.height-35,{lineBreak:false})
+    document.text('Page '+(page+1)+' of '+pages.count,pageRight-65,document.page.height-35,{lineBreak:false})
     document.page.margins.bottom = bottom
   }
 }
