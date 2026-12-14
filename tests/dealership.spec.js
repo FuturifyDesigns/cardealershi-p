@@ -454,7 +454,7 @@ test('owner can create update and delete showroom stock live',async({page,reques
     await row.getByRole('button',{name:'Open'}).click()
     page.once('dialog',dialog=>dialog.accept())
     await page.getByRole('button',{name:'Delete vehicle'}).click()
-    await expect(page.getByText('Vehicle deleted from the showroom')).toBeVisible()
+    await expect(row).toHaveCount(0)
     await expect(viewer.getByRole('link',{name:'CRUD LiveStock',exact:true})).toHaveCount(0,{timeout:5000})
   }finally{await viewer.close()}
 })

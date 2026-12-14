@@ -34,13 +34,11 @@ function StaffApp({brand}) {
   const menuButton=useRef(null)
   const drawerCloseButton=useRef(null)
   const requestVersion=useRef(0)
-  const editorOpen=useRef(false)
   const needsPassword=staff?.must_change_password&&!staff.password_deferred
   const canSync=Boolean(staff&&!needsPassword)
   const staffId=staff?.id
   const staffRole=staff?.role
   const staffPolls=staff?.pollUpdates
-  editorOpen.current=Boolean(editor)
   function closeDrawer(){
     setDrawer(false)
     menuButton.current?.focus()
@@ -83,10 +81,7 @@ function StaffApp({brand}) {
   },[])
   useEffect(()=>{
     if(!canSync)return
-    const sync=()=>{
-      if(editorOpen.current)return
-      refresh().catch(handle)
-    }
+    const sync=()=>refresh().catch(handle)
     let timer
     if(useSupabase || staffPolls){
       const stop=watchUpdates('/staff/updates',sync,handle)
