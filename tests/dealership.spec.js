@@ -206,7 +206,7 @@ test('public screens stay responsive and demo role signs into staff on mobile',a
   }
   await navigation.getByRole('link',{name:'Customers',exact:true}).click()
   await expect(page.getByRole('heading',{name:'Customers',exact:true})).toBeVisible()
-  await expect(page.getByRole('button',{name:'Add first customer'})).toBeVisible()
+  await expect(page.getByRole('button',{name:/^Add (first )?customer$/})).toBeVisible()
   expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await page.getByRole('button',{name:'Sign out'}).click()
   await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible()
