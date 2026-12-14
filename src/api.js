@@ -44,8 +44,8 @@ export async function exportReport(format, filters) {
   window.location.href = backend + '/api/staff/reports?' + query
 }
 
-export function watchUpdates(path, refresh, unauthorized) {
-  if (useSupabase) return watchSupabase(refresh, unauthorized)
+export function watchUpdates(path, refresh, onError) {
+  if (useSupabase) return watchSupabase(path === '/staff/updates' ? 'staff' : 'catalogue', refresh, onError)
   const controller = new AbortController()
   const { signal } = controller
   let retry
@@ -55,12 +55,13 @@ export function watchUpdates(path, refresh, unauthorized) {
       try {
         const next = await api(path + '?since=' + revision, { signal })
         if (next.revision !== revision) {
-          revision = next.revision
           await refresh()
+          revision = next.revision
         }
       } catch (error) {
         if (signal.aborted) return
-        if (error.status === 401 && unauthorized) { unauthorized(error); return }
+        onError?.(error)
+        if (error.status === 401 && onError) return
         await new Promise(resolve => {
           function resume() { signal.removeEventListener('abort', resume); resolve() }
           retry = setTimeout(resume, 8000)

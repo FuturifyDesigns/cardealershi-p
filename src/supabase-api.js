@@ -1,4 +1,4 @@
-import { supabase, storagePublicUrl, supabaseUrl } from './supabase'
+import { publicSupabase, supabase, storagePublicUrl, supabaseUrl } from './supabase'
 import { workbook } from './workbook.js'
 import { withBrandDefaults } from './sample'
 
@@ -23,8 +23,8 @@ async function currentStaff() {
   return { ...data, pollUpdates: true }
 }
 
-async function brandSettings() {
-  const { data, error } = await supabase.from('settings').select('value').eq('key', 'brand').maybeSingle()
+async function brandSettings(client = supabase) {
+  const { data, error } = await client.from('settings').select('value').eq('key', 'brand').maybeSingle()
   if (error) fail(error.message, 500)
   const value = data?.value
   if (value && typeof value === 'object') return value
@@ -51,8 +51,8 @@ async function uploadFiles(files, folder) {
 
 async function catalogue() {
   const [{ data: vehicles, error }, brand] = await Promise.all([
-    supabase.from('vehicles').select('id,make,model,year,mileage,trim,transmission,fuel,colour,condition,status,price,description,financing,photos,body_type,drivetrain,service_history').in('status', ['available','reserved']).order('id', { ascending: false }),
-    brandSettings(),
+    publicSupabase.from('vehicles').select('id,make,model,year,mileage,trim,transmission,fuel,colour,condition,status,price,description,financing,photos,body_type,drivetrain,service_history').in('status', ['available','reserved']).order('id', { ascending: false }),
+    brandSettings(publicSupabase),
   ])
   if (error) fail(error.message, 500)
   return {
@@ -123,6 +123,7 @@ async function workspace() {
   }))
   const { data: team } = await supabase.from('staff').select('id,name,role,email,active').order('name')
   result.team = team || []
+  result.staff = staff
   ;[result.brand,result.documentFormats] = await Promise.all([brandSettings().then(withBrandDefaults),exportFormats()])
   result.smtpReady = false
   return result
@@ -352,7 +353,6 @@ export async function supabaseApi(path, options = {}) {
   const body = options.body
 
   if (path === '/catalogue' && method === 'GET') return catalogue()
-  if (path.startsWith('/updates')) return { revision: String(Date.now()) }
   if (path === '/requests' && method === 'POST') return publicRequest(body)
   if (path === '/login' && method === 'POST') return login(body)
   if (path === '/staff/me' && method === 'GET') return currentStaff()
@@ -393,26 +393,55 @@ export async function supabaseApi(path, options = {}) {
     if (error) fail(error.message, 400)
     return { ok: true }
   }
-  if (path.startsWith('/staff/updates')) return { revision: String(Date.now()) }
   fail('Endpoint not found', 404)
 }
 
-export function watchSupabase(refresh) {
-  let channel
-  try {
-    channel = supabase
-      .channel('dealership-live-' + Math.random().toString(36).slice(2, 8))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'vehicles' }, () => { refresh().catch(() => {}) })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'leads' }, () => { refresh().catch(() => {}) })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'settings' }, () => { refresh().catch(() => {}) })
-      .subscribe()
-  } catch {
-    const timer = setInterval(() => { refresh().catch(() => {}) }, 30000)
-    return () => clearInterval(timer)
+export function watchSupabase(scope, refresh, onError) {
+  const client = scope === 'catalogue' ? publicSupabase : supabase
+  const controller = new AbortController()
+  const { signal } = controller
+  let revision
+  let lastRefresh = 0
+  let checking = false
+  let queued = false
+
+  async function check() {
+    if (signal.aborted || document.hidden) return
+    if (checking) { queued = true; return }
+    checking = true
+    try {
+      const { data, error } = await client.from('dealership_revisions').select('revision')
+        .eq('scope', scope).abortSignal(signal).maybeSingle()
+      if (signal.aborted) return
+      // Poll the existing view if the revision endpoint is unavailable. A
+      // missing staff revision also prompts the workspace to check the login.
+      if (error || !data || data.revision !== revision || Date.now() - lastRefresh >= 60000) {
+        await refresh()
+        revision = data?.revision
+        lastRefresh = Date.now()
+      }
+    } catch (error) {
+      if (!signal.aborted) onError?.(error)
+    } finally {
+      checking = false
+      if (queued) { queued = false; void check() }
+    }
   }
-  const timer = setInterval(() => { refresh().catch(() => {}) }, 60000)
+
+  const channel = client.channel('dealership-live-' + scope + '-' + crypto.randomUUID())
+    .on('postgres_changes', {
+      event: 'UPDATE', schema: 'public', table: 'dealership_revisions', filter: 'scope=eq.' + scope,
+    }, check)
+    .subscribe(status => { if (status === 'SUBSCRIBED') void check() })
+  const timer = setInterval(check, 8000)
+  document.addEventListener('visibilitychange', check)
+  window.addEventListener('online', check)
+  void check()
   return () => {
+    controller.abort()
     clearInterval(timer)
-    if (channel) supabase.removeChannel(channel)
+    document.removeEventListener('visibilitychange', check)
+    window.removeEventListener('online', check)
+    void client.removeChannel(channel)
   }
 }

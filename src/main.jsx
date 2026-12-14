@@ -57,26 +57,36 @@ function App() {
     let events
     let timer
     let stopWatching
+    let requestVersion=0
+    const offline = () => { if (active) setMode('offline') }
     async function refresh() {
+      const version=++requestVersion
+      const data = await api('/catalogue')
+      if (active && version===requestVersion) { setBrand(data.brand); setVehicles(data.vehicles); setMode(data.demo ? 'demo' : 'live') }
+      return data.pollUpdates
+    }
+    if (useSupabase) {
+      stopWatching = watchUpdates('/updates', refresh, offline)
+      return () => { active = false; stopWatching() }
+    }
+    async function sync() {
       try {
-        const data = await api('/catalogue')
-        if (active) { setBrand(data.brand); setVehicles(data.vehicles); setMode(data.demo ? 'demo' : 'live') }
-        return data.pollUpdates
+        return await refresh()
       } catch {
-        if (active) setMode('offline')
+        offline()
       }
     }
-    refresh().then(pollUpdates => {
+    sync().then(pollUpdates => {
       if (!active) return
-      if (useSupabase || pollUpdates) {
-        stopWatching = watchUpdates('/updates', refresh)
+      if (pollUpdates) {
+        stopWatching = watchUpdates('/updates', refresh, offline)
         return
       }
       events = new EventSource(backend+'/api/events')
-      events.addEventListener('catalogue',refresh)
+      events.addEventListener('catalogue',sync)
       events.onerror = () => {
         if (timer || !active) return
-        timer = setInterval(refresh,120000)
+        timer = setInterval(sync,8000)
       }
       events.addEventListener('open',() => { clearInterval(timer); timer = null })
     })

@@ -75,7 +75,7 @@ test('mobile catalogue, filters, details, test-drive enquiry and private consign
   expect(guest.status()).toBe(401)
 })
 
-test('manager alone provisions staff, scopes sales leads and revokes access',async({page,request,playwright,baseURL})=>{
+test('manager provisions staff and assignments and revocations reach an open salesperson session',async({page,request,browser,baseURL})=>{
   await page.goto('/admin')
   await signIn(request,'owner')
   expect((await request.post('/api/staff/team',{data:{name:'Unauthorised'}})).status()).toBe(403)
@@ -103,8 +103,12 @@ test('manager alone provisions staff, scopes sales leads and revokes access',asy
   expect(requestResult.status(),await requestResult.text()).toBe(201)
   const lead = await requestResult.json()
   await patch(managerRequest,'leads',lead.id,{assigned_to:newSeller.id,follow_up:date})
-  const seller=await playwright.request.newContext({baseURL})
+  const sellerContext=await browser.newContext({baseURL})
+  const seller=sellerContext.request
   expect((await seller.post('/api/login',{data:{email:'new-sales@example.com',password:'TemporarySale!52'}})).status()).toBe(200)
+  const sellerPage=await sellerContext.newPage()
+  await sellerPage.goto('/admin/leads')
+  await expect(sellerPage.getByText('QA Reservation',{exact:true})).toBeVisible()
   const salesData=await (await seller.get('/api/staff/workspace')).json()
   expect(salesData.leads.map(item=>item.id)).toEqual([lead.id])
   expect(salesData.vehicles[0]).not.toHaveProperty('purchase_price')
@@ -115,10 +119,18 @@ test('manager alone provisions staff, scopes sales leads and revokes access',asy
   const {id}=await converted.json()
   await create(seller,'interactions',{customer_id:id,lead_id:lead.id,channel:'Phone',notes:'Followed up with buyer'})
   expect((await (await seller.get('/api/staff/reminders')).json())[0].id).toBe(lead.id)
+  const otherSeller=managerData.team.find(item=>item.role==='sales'&&item.id!==newSeller.id)
+  await patch(managerRequest,'customers',id,{assigned_to:otherSeller.id})
+  await patch(managerRequest,'leads',lead.id,{assigned_to:otherSeller.id,follow_up:date})
+  await expect(sellerPage.getByText('QA Reservation',{exact:true})).toHaveCount(0)
+  await patch(managerRequest,'customers',id,{assigned_to:newSeller.id})
+  await patch(managerRequest,'leads',lead.id,{assigned_to:newSeller.id,follow_up:date})
+  await expect(sellerPage.getByText('QA Reservation',{exact:true})).toBeVisible()
   await page.getByRole('row',{name:/New Salesperson/}).getByRole('button',{name:'Disable'}).click()
   await expect(page.getByRole('row',{name:/New Salesperson/}).getByText('Disabled')).toBeVisible()
   expect((await seller.get('/api/staff/me')).status()).toBe(401)
-  await seller.dispose()
+  await expect(sellerPage.getByRole('heading',{name:'Sign in'})).toBeVisible()
+  await sellerContext.close()
 })
 
 test('purchase receipt, quote, stock sync, deposits, instalments, profit and exports',async({page,request,playwright,baseURL})=>{
@@ -236,6 +248,9 @@ test('homepage shows one service at a time and respects reduced motion',async({p
     await expect(carousel.getByRole('link',{name:action})).toHaveAttribute('href',href)
   }
   await expect(carousel.getByRole('heading',{level:3})).toHaveText('Explore the showroom',{timeout:7500})
+  await page.setViewportSize({width:1440,height:900})
+  const bounds=await carousel.boundingBox()
+  expect(Math.abs(bounds.x+bounds.width/2-720)).toBeLessThan(2)
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.clock.install()
   await page.goto('/')

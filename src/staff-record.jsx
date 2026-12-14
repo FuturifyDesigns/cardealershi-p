@@ -52,6 +52,10 @@ function Document({type,id,children,wordEnabled}){
 
 export function RecordDialog({section,record,staff,data,close,changed,open}){
   const info=modules[section]
+  const latestRecord=record?.id ? find(data,section,record.id) : record
+  const changedElsewhere=Boolean(record?.id&&latestRecord&&Object.keys(info.fields).some(
+    field=>JSON.stringify(latestRecord[field])!==JSON.stringify(record[field])
+  ))
   const wordEnabled=data.documentFormats?.includes('docx')
   const dialog=useRef(null)
   const sellerLead=section==='leads' && isSellerRequest(record?.kind)
@@ -76,10 +80,16 @@ export function RecordDialog({section,record,staff,data,close,changed,open}){
   const setField=(key,value)=>setForm(current=>({...current,[key]:value}))
   useEffect(()=>{
     dialog.current?.showModal()
-    if(section==='deals'&&record?.id)api('/staff/summary/'+record.id).then(setSummary).catch(error=>setError(error.message))
   },[section,record?.id])
+  useEffect(()=>{
+    if(section!=='deals'||!record?.id)return
+    let alive=true
+    api('/staff/summary/'+record.id).then(result=>{if(alive)setSummary(result)}).catch(error=>{if(alive)setError(error.message)})
+    return ()=>{alive=false}
+  },[section,record?.id,data])
   async function save(event){
     event.preventDefault()
+    if(changedElsewhere){setError('Reopen this record to work with the latest details.');return}
     setError('');setBusy(true)
     try{
       const body={...form}
@@ -147,6 +157,7 @@ export function RecordDialog({section,record,staff,data,close,changed,open}){
     <button className="icon-button close-dialog" aria-label="Close record" onClick={close}><X/></button>
     <h2>{publishDraft?'Approve and publish vehicle':record?.id?title(info.noun)+' #'+record.id:'Add '+info.noun}</h2>
     <Notice error>{error}</Notice><Notice>{message}</Notice>
+    {changedElsewhere&&!readonly&&<p className="notice" role="status">This record changed in another session. Reopen it before saving.</p>}
     {publishDraft&&<div className="notice"><strong>Submitted details</strong><p className="preserve">{record.car_details}</p><span>Only the listing fields and selected photos will appear in the showroom.</span></div>}
     {sellerLead&&<section className="record-actions" aria-label="Seller request review">
       {record.vehicle_id&&<button type="button" className="button outline" onClick={()=>open('vehicles',find(data,'vehicles',record.vehicle_id))}>Open showroom listing</button>}
@@ -182,7 +193,7 @@ export function RecordDialog({section,record,staff,data,close,changed,open}){
     {record?.id&&<div className="record-extras">
       {section==='orders'&&<Document wordEnabled={wordEnabled} type="purchase-order" id={record.id}>Purchase order</Document>}
       {section==='payments'&&<Document wordEnabled={wordEnabled} type="receipt" id={record.id}>Payment receipt</Document>}
-      {section==='deals'&&<DealInfo wordEnabled={wordEnabled} record={record} summary={summary} staff={staff} open={open}/>}
+      {section==='deals'&&<DealInfo wordEnabled={wordEnabled} record={latestRecord||record} summary={summary} staff={staff} open={open}/>}
       {buyerLead&&record.assigned_to&&record.follow_up&&!record.customer_id&&<button className="button outline" disabled={busy} onClick={convert}>Create linked customer</button>}
       {['leads','customers'].includes(section)&&staff.role!=='accountant'&&<div className="record-actions">
         <button className="button outline" onClick={()=>open('interactions',{[section==='leads'?'lead_id':'customer_id']:record.id})}>Log interaction</button>

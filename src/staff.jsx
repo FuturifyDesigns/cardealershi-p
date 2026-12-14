@@ -1,4 +1,4 @@
-import React, {useEffect,useState} from 'react'
+import React, {useEffect,useRef,useState} from 'react'
 import { ArrowLeft,ArrowRight,ArrowUpRight,Bell,CalendarClock,CarFront,ClipboardList,FileText,Gauge,LayoutDashboard,LogOut,Menu,Plus,Search,Settings,ShieldCheck,Users,Wallet } from 'lucide-react'
 import { api,backend,pula,title,watchUpdates } from './api'
 import { useSupabase } from './supabase'
@@ -31,33 +31,53 @@ function StaffApp({brand}) {
   const [search,setSearch]=useState('')
   const [pending,setPending]=useState(false)
   const [showPassword,setShowPassword]=useState(false)
+  const requestVersion=useRef(0)
+  const canSync=Boolean(staff&&!staff.must_change_password)
+  const staffId=staff?.id
+  const staffRole=staff?.role
+  const staffPolls=staff?.pollUpdates
+  function clearWorkspace(){
+    requestVersion.current++
+    setStaff(null);setData(null);setEditor(null);setReminders([])
+  }
   function handle(error) {
-    if(error.status===401){setStaff(null);setData(null);setEditor(null)}
+    if(error.status===401)clearWorkspace()
     setError(error.message)
   }
   async function refresh(){
-    const [workspace,due]=await Promise.all([api('/staff/workspace'),api('/staff/reminders')])
+    const version=++requestVersion.current
+    let workspace,due
+    try{
+      [workspace,due]=await Promise.all([api('/staff/workspace'),api('/staff/reminders')])
+    }catch(error){
+      if(version===requestVersion.current)throw error
+      return
+    }
+    if(version!==requestVersion.current)return
+    if(workspace.staff.role!==staffRole)setEditor(null)
+    setStaff(workspace.staff)
     setData(workspace);setReminders(due)
+    setError('')
   }
   useEffect(()=>{
     api('/staff/me').then(setStaff).catch(error=>{setStaff(null);if(error.status!==401)setError(error.message)})
     return onRouteChange(()=>{setSection(staffSection());setEditor(null);setDrawer(false);setSearch('');setError('')})
   },[])
   useEffect(()=>{
-    if(!staff || staff.must_change_password)return
+    if(!canSync)return
     const sync=()=>refresh().catch(handle)
     let timer
-    sync()
-    const stream=(!useSupabase && !staff.pollUpdates) ? new EventSource(backend+'/api/events') : null
-    stream?.addEventListener('change',sync)
-    stream?.addEventListener('catalogue',sync)
-    if(stream){
-      stream.onerror=()=>{if(timer)return;timer=setInterval(sync,120000)}
-      stream.addEventListener('open',()=>{clearInterval(timer);timer=null})
+    if(useSupabase || staffPolls){
+      const stop=watchUpdates('/staff/updates',refresh,handle)
+      return ()=>{stop();requestVersion.current++}
     }
-    const stopWatching=(useSupabase || staff.pollUpdates) ? watchUpdates('/staff/updates',sync,handle) : null
-    return ()=>{stream?.close();stopWatching?.();clearInterval(timer)}
-  },[staff])
+    const stream=new EventSource(backend+'/api/events')
+    stream.addEventListener('change',sync)
+    stream.addEventListener('catalogue',sync)
+    stream.onerror=()=>{if(!timer){sync();timer=setInterval(sync,8000)}}
+    stream.addEventListener('open',()=>{clearInterval(timer);timer=null})
+    return ()=>{stream.close();clearInterval(timer);requestVersion.current++}
+  },[canSync,staffId,staffRole,staffPolls])
   useEffect(()=>{
     if(!toast)return
     const timer=setTimeout(()=>setToast(''),3500)
@@ -72,7 +92,7 @@ function StaffApp({brand}) {
     finally{setPending(false)}
   }
   async function logout(){
-    try{await api('/staff/logout',{method:'POST'});setStaff(null);setData(null);setEditor(null);setError('')}
+    try{await api('/staff/logout',{method:'POST'});clearWorkspace();setError('')}
     catch(error){handle(error)}
   }
   if(staff===undefined)return <div className="waiting">Loading staff portal…</div>
@@ -115,8 +135,8 @@ function StaffApp({brand}) {
     </div><Notice error>{error}</Notice><Notice>{toast}</Notice>
     {active==='overview'&&<Overview data={data} reminders={reminders}/>}
     {active==='reminders'&&<ReminderList items={reminders}/>}
-    {active==='reports'&&<Reports data={data} pollUpdates={staff.pollUpdates}/>}
-    {active==='audit'&&<Audit/>}
+    {active==='reports'&&<Reports data={data}/>}
+    {active==='audit'&&<Audit data={data}/>}
     {active==='team'&&<Team data={data} refresh={refresh}/>}
     {active==='settings'&&<SettingsForm staff={staff} data={data} refresh={refresh}/>}
     {info&&rows.length===0&&<EmptyModule active={active} canAdd={canAdd} onAdd={()=>open(table,null)} data={data} role={staff.role}/>}
@@ -126,7 +146,8 @@ function StaffApp({brand}) {
         render={(item,key)=>display(data,info,item,key)} action={item=><button className="text-button" onClick={()=>open(table,item)}>Open <ArrowUpRight size={14}/></button>}/>
     </div>}
     </main></div>
-    {editor&&<RecordDialog key={editor.section+':'+(editor.record?.id||'new')} {...editor} staff={staff} data={data} open={open} close={()=>setEditor(null)} changed={changed}/>}
+    {editor&&(!editor.record?.id||data[editor.section]?.some(record=>record.id===editor.record.id))&&
+      <RecordDialog key={editor.section+':'+(editor.record?.id||'new')} {...editor} staff={staff} data={data} open={open} close={()=>setEditor(null)} changed={changed}/>}
   </div>
 }
 

@@ -194,6 +194,7 @@ app.post('/api/staff/password',limiter(12,60*60*1000),(req,res) => {
     run('DELETE FROM sessions WHERE staff_id=? AND token<>?',req.staff.id,req.session)
     audit(req.staff,'password changed','staff',req.staff.id)
   })
+  event('change')
   res.json({ok:true})
 })
 app.get('/api/staff/team',(req,res) => {
@@ -209,6 +210,7 @@ app.post('/api/staff/team',allow('manager'),(req,res) => {
     audit(req.staff,'create','staff',saved,role)
     return saved
   })
+  event('change')
   res.status(201).json({id})
 })
 app.patch('/api/staff/team/:id',allow('manager'),(req,res) => {
@@ -224,6 +226,7 @@ app.patch('/api/staff/team/:id',allow('manager'),(req,res) => {
     run('DELETE FROM sessions WHERE staff_id=?',id)
     audit(req.staff,'access changed','staff',id,role+(active ? ' active' : ' disabled'))
   })
+  event('change')
   res.json({id})
 })
 app.put('/api/staff/brand',allow('owner'),(req,res) => {
@@ -329,7 +332,7 @@ app.get('/api/staff/summary/:id',(req,res) => {
 app.get('/api/staff/workspace',(req,res) => {
   const data = Object.fromEntries(Object.entries(permissions).filter(([,access]) => access[0].split(' ').includes(req.staff.role))
     .map(([table]) => [table,visible(table,req.staff).map(row => row.photos ? {...row,photos:JSON.parse(row.photos)} : row)]))
-  res.json({...data,team:req.staff.role === 'manager' ? listStaff() : all('SELECT id,name,role FROM staff WHERE active=1 ORDER BY name'),brand:publicBrand(),smtpReady,documentFormats:['pdf','docx']})
+  res.json({...data,staff:{...req.staff,pollUpdates},team:req.staff.role === 'manager' ? listStaff() : all('SELECT id,name,role FROM staff WHERE active=1 ORDER BY name'),brand:publicBrand(),smtpReady,documentFormats:['pdf','docx']})
 })
 app.delete('/api/staff/records/instalments/:id',allow('owner','manager','accountant'),(req,res) => {
   removeInstalment(req.staff,idOf(req))

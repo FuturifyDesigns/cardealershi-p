@@ -15,6 +15,17 @@ export const supabase = useSupabase
     })
   : null
 
+export const publicSupabase = useSupabase
+  ? createClient(supabaseUrl, supabaseAnonKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+        storageKey: 'motorhouse-public',
+      },
+    })
+  : null
+
 export function storagePublicUrl(path) {
   if (!path) return ''
   if (/^https?:\/\//i.test(path) || path.startsWith('/cars/')) return path

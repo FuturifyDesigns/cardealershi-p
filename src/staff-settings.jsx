@@ -6,20 +6,16 @@ import { Notice } from './main'
 import { DataTable,relatedLabel } from './staff-record'
 import { currency,roles } from './staff-fields'
 
-export function Reports({data,pollUpdates}){
+export function Reports({data}){
   const [filters,setFilters]=useState({})
   const [result,setResult]=useState(null)
   const [error,setError]=useState('')
   const query=new URLSearchParams(Object.entries(filters).filter(([,value])=>value)).toString()
   useEffect(()=>{
     let alive=true
-    const load=()=>api('/staff/reports?'+query).then(result=>{if(alive){setResult(result);setError('')}}).catch(error=>{if(alive)setError(error.message)})
-    load()
-    const events=pollUpdates ? null : new EventSource(backend+'/api/events')
-    events?.addEventListener('change',load)
-    const timer=pollUpdates ? setInterval(load,3000) : undefined
-    return ()=>{alive=false;events?.close();clearInterval(timer)}
-  },[query,pollUpdates])
+    api('/staff/reports?'+query).then(result=>{if(alive){setResult(result);setError('')}}).catch(error=>{if(alive)setError(error.message)})
+    return ()=>{alive=false}
+  },[query,data])
   return <><div className="staff-panel"><div className="report-filters">
     {[['from','From'],['to','To']].map(([key,label])=><label key={key}>{label}<input type="date" value={filters[key]||''} onChange={event=>setFilters({...filters,[key]:event.target.value})}/></label>)}
     {[['vehicle','Vehicle','vehicles'],['salesperson','Salesperson','team'],['supplier','Supplier','suppliers']].map(([key,label,table])=><label key={key}>{label}<select value={filters[key]||''} onChange={event=>setFilters({...filters,[key]:event.target.value})}><option value="">All</option>{data[table]?.map(item=><option key={item.id} value={item.id}>{relatedLabel(data,table,item)}</option>)}</select></label>)}
@@ -40,10 +36,14 @@ export function Reports({data,pollUpdates}){
     ].map(([label,key,columns])=><section className="staff-panel report-section" key={key}><h2>{label}</h2><DataTable columns={columns} rows={result[key]} render={(item,key)=>currency.has(key)?pula(item[key]):item[key]}/></section>)}</>}
   </>
 }
-export function Audit(){
+export function Audit({data}){
   const [rows,setRows]=useState([])
   const [error,setError]=useState('')
-  useEffect(()=>{api('/staff/audit').then(setRows).catch(error=>setError(error.message))},[])
+  useEffect(()=>{
+    let alive=true
+    api('/staff/audit').then(rows=>{if(alive){setRows(rows);setError('')}}).catch(error=>{if(alive)setError(error.message)})
+    return ()=>{alive=false}
+  },[data])
   return <div className="staff-panel"><Notice error>{error}</Notice><DataTable columns={[['created_at','Date and time (UTC)'],['staff_name','Staff member'],['action','Action'],['entity','Area'],['record_id','Record'],['details','Details']]} rows={rows}/></div>
 }
 const canManage = person => ['accountant','sales'].includes(person.role)

@@ -90,7 +90,7 @@ export function Hero({brand}){
 export function HomeIntro({brand}){
   const [hovered,setHovered]=useState(false)
   const [focused,setFocused]=useState(false)
-  const {frame,index}=useAutoAdvance(services.length,{paused:hovered||focused,interval:5000})
+  const {frame,index}=useAutoAdvance(services.length,{paused:hovered||focused,interval:3800})
   const service=services[index]
   useEffect(()=>{warmImages(services.map(item=>item.image))},[])
   return <section className="shell santa-services" aria-labelledby="santa-services-heading">
