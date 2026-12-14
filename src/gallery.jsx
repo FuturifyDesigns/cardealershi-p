@@ -21,24 +21,23 @@ export function warmImages(paths=[]){
   }
 }
 
-export function AutoGallery({photos,label,priority=false,interval=5500}){
+export function useAutoAdvance(count,{priority=false,paused=false,interval=5500}={}){
   const frame=useRef(null)
   const [index,setIndex]=useState(0)
   const [onscreen,setOnscreen]=useState(priority)
-  useEffect(()=>{warmImages(photos)},[photos])
   useEffect(()=>{
-    if(priority||photos.length<2||!frame.current)return
+    if(priority||count<2||!frame.current)return
     const observer=new IntersectionObserver(([entry])=>setOnscreen(entry.isIntersecting),{threshold:.12})
     observer.observe(frame.current)
     return ()=>observer.disconnect()
-  },[photos.length,priority])
+  },[count,priority])
   useEffect(()=>{
-    if(!onscreen||photos.length<2)return
+    if(!onscreen||paused||count<2)return
     const motion=window.matchMedia('(prefers-reduced-motion: reduce)')
     let timer
     const resume=()=>{
       clearInterval(timer)
-      if(!motion.matches&&!document.hidden)timer=setInterval(()=>setIndex(value=>(value+1)%photos.length),interval)
+      if(!motion.matches&&!document.hidden)timer=setInterval(()=>setIndex(value=>(value+1)%count),interval)
     }
     resume()
     motion.addEventListener('change',resume)
@@ -48,9 +47,15 @@ export function AutoGallery({photos,label,priority=false,interval=5500}){
       motion.removeEventListener('change',resume)
       document.removeEventListener('visibilitychange',resume)
     }
-  },[onscreen,photos.length,interval])
+  },[onscreen,paused,count,interval])
+  return {frame,index:index%Math.max(1,count)}
+}
+
+export function AutoGallery({photos,label,priority=false,interval=5500}){
+  const {frame,index}=useAutoAdvance(photos.length,{priority,interval})
+  useEffect(()=>{warmImages(photos)},[photos])
   return <div ref={frame} className="auto-gallery" role={label?'img':undefined} aria-label={label} aria-hidden={label?undefined:true}>
-    {photos.map((photo,i)=><img key={photo+i} className={i===index%photos.length?'gallery-current':''} src={asset(photo)} alt="" loading="eager" decoding={priority&&i===0?'sync':'async'} fetchPriority={priority&&i===0?'high':'auto'}/>)}
+    {photos.map((photo,i)=><img key={photo+i} className={i===index?'gallery-current':''} src={asset(photo)} alt="" loading="eager" decoding={priority&&i===0?'sync':'async'} fetchPriority={priority&&i===0?'high':'auto'}/>)}
   </div>
 }
 

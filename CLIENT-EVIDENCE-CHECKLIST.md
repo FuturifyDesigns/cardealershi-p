@@ -7,9 +7,9 @@ Use an approved sample vehicle and fictional customer information for the transa
 | File | What to test | What the screenshot should show |
 | --- | --- | --- |
 | 01-home-mobile | Open Home on a phone and scroll down once. | The full-width photo, headline and both buttons fit, followed by **What we do**. |
-| 02-home-desktop | Open Home on desktop at 100% browser zoom. | The hero, surrounding space and readable text on all three service cards. |
-| 03-scroll | Scroll down to the Home service cards, past them, then back. Repeat for **How buying works** on About. | Capture before and after frames, or a short screen recording to show the fade reversing and replaying. |
-| 04-about | Open About, wait for both hero slides, then scroll to the four buying steps. | The two hero scenes and the separate browsing, inspection, quote and handover photos. |
+| 02-home-desktop | Open Home on desktop at 100% browser zoom. | The hero, surrounding space and a readable service card. |
+| 03-slideshow | Scroll to **What we do** and wait for a full rotation. | Capture the three cards in sequence. Each screenshot should show one card at a time. |
+| 04-about | Open About, wait for both hero slides, and follow **How buying works** down the page. | The two hero scenes and the connected tree of browsing, inspection, quote and handover steps. |
 | 05-contact | Open Contact and scroll to the business details and map. | **4410 Mogoditshane Road, Gaborone**, the number, email, both sets of hours, and the map. |
 | 06-whatsapp | Tap the floating WhatsApp button. | A chat to Santa Motors with a draft enquiry. Keep the message unsent for the screenshot. |
 | 07-showroom | Open the showroom and use filters once an approved listing is available. | Current stock with BWP pricing, filtered results, and a helpful message if the filters return no matches. If no stock is published, capture the empty showroom and its contact link. |

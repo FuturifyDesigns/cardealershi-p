@@ -23,8 +23,14 @@
 .santa-about p{max-width:52ch}
 .santa-about-actions{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:22px}
 .santa-buying{padding-block:28px}
-.santa-about-points{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:0;list-style:none;counter-reset:buying-step}
-.santa-about-points li{background:#171c24;border:1px solid var(--santa-line);border-radius:10px;overflow:hidden;counter-increment:buying-step}
+.santa-about-points{--branch-gap:34px;--branch-line:#647489;position:relative;display:grid;gap:20px;padding:0;list-style:none;counter-reset:buying-step}
+.santa-about-points::before{content:"";position:absolute;inset:28px auto 0 50%;width:1px;background:linear-gradient(var(--branch-line) 75%,transparent)}
+.santa-about-points li{position:relative;counter-increment:buying-step}
+.santa-about-points li::before{content:"";position:absolute;z-index:1;top:28px;left:50%;width:10px;height:10px;transform:translate(-50%,-50%);border:2px solid #dde6ef;border-radius:50%;background:#202a36}
+.santa-about-points li::after{content:"";position:absolute;top:28px;left:calc(50% - var(--branch-gap));width:var(--branch-gap);height:1px;background:var(--branch-line)}
+.santa-about-points li:nth-child(even)::after{left:50%}
+.santa-about-branch{width:calc(50% - var(--branch-gap));background:#171c24;border:1px solid var(--santa-line);border-radius:10px;overflow:hidden}
+.santa-about-points li:nth-child(even) .santa-about-branch{margin-left:auto}
 .santa-about-photo{overflow:hidden;background:#171c24}
 .santa-about-photo img{display:block;width:100%;height:auto;aspect-ratio:2/1;object-fit:cover}
 .santa-about-copy{padding:18px 20px 20px}
@@ -51,8 +57,10 @@
 .santa-hours{white-space:pre-line;line-height:1.65}
 .footer-contact .santa-hours{margin:0;color:#cbd5e1}
 .santa-listing p{color:#b7c0cc;margin:0}
-.santa-service-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
-.motor-public .santa-service-card{display:grid;grid-template-rows:auto 1fr;min-width:0;padding:10px;background:linear-gradient(160deg,#202731,#151a22 74%);color:#f3f5f8;border:1px solid #465260;border-radius:14px;box-shadow:0 14px 34px #0003}
+.santa-service-carousel{width:min(100%,900px)}
+.motor-public .santa-service-card{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);align-items:center;gap:18px;min-width:0;padding:12px;background:linear-gradient(160deg,#202731,#151a22 74%);color:#f3f5f8;border:1px solid #465260;border-radius:14px;box-shadow:0 14px 34px #0003}
+.santa-service-carousel .santa-service-card{animation:santa-slide-in .45s ease-out}
+@keyframes santa-slide-in{from{opacity:.25;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
 .santa-service-photo{overflow:hidden;isolation:isolate;border-radius:8px;background:#151a22}
 .santa-service-photo img{display:block;width:100%;height:auto;aspect-ratio:1.58;object-fit:cover}
 .santa-service-copy{display:grid;grid-template-rows:auto 1fr auto;justify-items:start;gap:10px;padding:17px 10px 10px}
@@ -130,8 +138,13 @@
   .santa-services{padding-block:38px 49px}
 }
 @media(max-width:620px){
-  .santa-service-grid,.santa-contact,.santa-about-points{grid-template-columns:1fr}
-  .santa-service-grid{gap:14px}
+  .santa-contact{grid-template-columns:1fr}
+  .motor-public .santa-service-card{grid-template-columns:1fr;gap:0}
+  .santa-service-copy{min-height:164px}
+  .santa-about-points{--branch-gap:21px;padding-left:var(--branch-gap)}
+  .santa-about-points::before{left:0}
+  .santa-about-points li::before,.santa-about-points li::after,.santa-about-points li:nth-child(even)::after{left:calc(-1 * var(--branch-gap))}
+  .santa-about-branch{width:100%}
   .santa-contact{gap:13px;margin-top:23px}
   .santa-listing-intro{min-height:245px}
   .santa-listing{margin-bottom:32px}
@@ -142,6 +155,7 @@
 }
 @media(prefers-reduced-motion:reduce){
   .motor-public .whatsapp-float:hover{transform:none}
+  .santa-service-carousel .santa-service-card{animation:none}
 }
 
 .motor-public .motor-hero.santa-hero .auto-gallery .gallery-current{transform:none}

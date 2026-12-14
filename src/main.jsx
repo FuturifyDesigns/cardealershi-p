@@ -109,6 +109,13 @@ function App() {
           ...fade, opacity: .78, stagger: .09,
           scrollTrigger: { trigger: '.santa-services-intro', start: 'top 90%', once: true },
         })
+        const serviceCarousel = content.querySelector('.santa-service-carousel')
+        if (serviceCarousel) {
+          gsap.fromTo(serviceCarousel, { opacity: .35, y: mobile ? 8 : 14 }, {
+            opacity: 1, y: 0, duration: .42, ease: 'power2.out',
+            scrollTrigger: { trigger: serviceCarousel, start: 'top 90%', end: 'bottom 12%', toggleActions: 'play reverse play reverse' },
+          })
+        }
       } else {
         gsap.from('[data-enter]', { ...fade, duration: mobile ? .38 : .62, stagger: mobile ? .05 : .08 })
       }

@@ -1,8 +1,8 @@
-import React from 'react'
+import React,{useEffect,useState} from 'react'
 import { ArrowRight,ArrowUpRight,Clock3,Mail,MapPin,Phone } from 'lucide-react'
 import { asset } from './api'
 import { hrefFor } from './routes'
-import { HeroGallery } from './gallery'
+import { HeroGallery,useAutoAdvance,warmImages } from './gallery'
 import { publicSettings } from './sample'
 
 export const showroomLink = hrefFor('/showroom')
@@ -88,19 +88,30 @@ export function Hero({brand}){
 }
 
 export function HomeIntro({brand}){
+  const [hovered,setHovered]=useState(false)
+  const [focused,setFocused]=useState(false)
+  const {frame,index}=useAutoAdvance(services.length,{paused:hovered||focused,interval:5000})
+  const service=services[index]
+  useEffect(()=>{warmImages(services.map(item=>item.image))},[])
   return <section className="shell santa-services" aria-labelledby="santa-services-heading">
     <div className="santa-services-intro">
       <h2 id="santa-services-heading">What we do</h2>
       <p className="santa-home-lead">Buy, view or sell a vehicle with {brand.name} in Gaborone.</p>
     </div>
-    <div className="santa-service-grid">{services.map(service=><article className="santa-service-card" data-scroll-card key={service.title}>
-      <div className="santa-service-photo"><img data-scroll-image src={asset(service.image)} width="764" height="508" alt="" loading="eager" decoding="async"/></div>
-      <div className="santa-service-copy">
-        <h3 data-scroll-item>{service.title}</h3>
-        <p data-scroll-item>{service.description}</p>
-        <a className="text-button" href={service.href} data-scroll-item>{service.action} <ArrowUpRight size={16} aria-hidden="true"/></a>
-      </div>
-    </article>)}</div>
+    <div className="santa-service-carousel" ref={frame} aria-live="off"
+      onPointerEnter={event=>{if(event.pointerType==='mouse')setHovered(true)}}
+      onPointerLeave={()=>setHovered(false)}
+      onFocus={()=>setFocused(true)}
+      onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setFocused(false)}}>
+      <article className="santa-service-card" key={service.title}>
+        <div className="santa-service-photo"><img src={asset(service.image)} width="764" height="508" alt="" loading="eager" decoding="async"/></div>
+        <div className="santa-service-copy">
+          <h3>{service.title}</h3>
+          <p>{service.description}</p>
+          <a className="text-button" href={service.href}>{service.action} <ArrowUpRight size={16} aria-hidden="true"/></a>
+        </div>
+      </article>
+    </div>
   </section>
 }
 
@@ -129,9 +140,11 @@ export function About({brand}){
     <section className="shell santa-buying" aria-labelledby="buying-heading">
       <h2 id="buying-heading">How buying works</h2>
       <ol className="santa-about-points">
-        {aboutPoints.map(point=><li data-scroll-card key={point.title}>
-          <div className="santa-about-photo"><img data-scroll-image src={asset(point.image)} width="764" height="508" alt="" loading="eager" decoding="async"/></div>
-          <div className="santa-about-copy"><h3 data-scroll-item>{point.title}</h3><p data-scroll-item>{point.copy}</p></div>
+        {aboutPoints.map(point=><li key={point.title}>
+          <article className="santa-about-branch" data-scroll-card>
+            <div className="santa-about-photo"><img data-scroll-image src={asset(point.image)} width="764" height="508" alt="" loading="eager" decoding="async"/></div>
+            <div className="santa-about-copy"><h3 data-scroll-item>{point.title}</h3><p data-scroll-item>{point.copy}</p></div>
+          </article>
         </li>)}
       </ol>
     </section>

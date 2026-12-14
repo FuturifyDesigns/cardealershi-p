@@ -215,7 +215,7 @@ test('public screens stay responsive and demo role signs into staff on mobile',a
   expect(publicData.vehicles.every(item=>!Object.hasOwn(item,'vin')&&!Object.hasOwn(item,'purchase_price'))).toBe(true)
 })
 
-test('homepage reveals services on scroll and respects reduced motion',async({page})=>{
+test('homepage shows one service at a time and respects reduced motion',async({page})=>{
   await page.setViewportSize({width:390,height:620})
   await page.emulateMedia({reducedMotion:'no-preference'})
   await page.goto('/')
@@ -223,18 +223,25 @@ test('homepage reveals services on scroll and respects reduced motion',async({pa
   const photo=await page.locator('.santa-hero .auto-gallery').boundingBox()
   const heading=await page.getByRole('heading',{name:'SANTA MOTORS',exact:true}).boundingBox()
   expect(photo.y+photo.height).toBeLessThan(heading.y)
-  const lastCard=page.getByRole('article').filter({has:page.getByRole('heading',{name:'Sell your vehicle',exact:true})})
-  const action=lastCard.getByRole('link',{name:'Submit a vehicle'})
-  await expect(action).toHaveCSS('opacity','0.18')
-  await lastCard.evaluate(card=>card.scrollIntoView({block:'center',behavior:'instant'}))
-  await expect(action).toHaveCSS('opacity','1')
-  await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}))
-  await expect(action).toHaveCSS('opacity','0.18')
-  await lastCard.evaluate(card=>card.scrollIntoView({block:'center',behavior:'instant'}))
-  await expect(action).toHaveCSS('opacity','1')
+  const carousel=page.locator('.santa-service-carousel')
+  await carousel.evaluate(element=>element.scrollIntoView({block:'center',behavior:'instant'}))
+  await expect(carousel.getByRole('button')).toHaveCount(0)
+  for(const [titleText,action,href] of [
+    ['Explore the showroom','See available vehicles','/showroom'],
+    ['Plan a viewing','Contact Santa Motors','/contact'],
+    ['Sell your vehicle','Submit a vehicle','/contact#list-your-car'],
+  ]){
+    await expect(carousel.getByRole('heading',{level:3})).toHaveText(titleText,{timeout:7500})
+    await expect(carousel.getByRole('article')).toHaveCount(1)
+    await expect(carousel.getByRole('link',{name:action})).toHaveAttribute('href',href)
+  }
+  await expect(carousel.getByRole('heading',{level:3})).toHaveText('Explore the showroom',{timeout:7500})
   await page.emulateMedia({reducedMotion:'reduce'})
+  await page.clock.install()
   await page.goto('/')
-  await expect(action).toHaveCSS('opacity','1')
+  await carousel.evaluate(element=>element.scrollIntoView({block:'center',behavior:'instant'}))
+  await page.clock.fastForward(6000)
+  await expect(carousel.getByRole('heading',{level:3})).toHaveText('Explore the showroom')
 })
 
 test('empty showroom gives customers a next step',async({page})=>{
@@ -254,15 +261,16 @@ test('about, contact, carousel and sign-in portal work from public navigation',a
   await expect(page.locator('.motor-hero .auto-gallery img')).toHaveCount(2)
   await expect(page.getByRole('heading',{name:'SANTA MOTORS',exact:true})).toBeVisible()
   const services=page.getByRole('region',{name:'What we do'})
-  await expect(services.getByRole('heading',{level:3})).toHaveText(['Explore the showroom','Plan a viewing','Sell your vehicle'])
+  await expect(services.getByRole('heading',{level:3})).toHaveText('Explore the showroom')
   await expect(services.getByRole('link',{name:'See available vehicles'})).toHaveAttribute('href','/showroom')
-  await expect(services.getByRole('link',{name:'Contact Santa Motors'})).toHaveAttribute('href','/contact')
-  await expect(services.getByRole('link',{name:'Submit a vehicle'})).toHaveAttribute('href','/contact#list-your-car')
   const nav=page.getByRole('navigation',{name:'Main navigation'})
   await nav.getByRole('link',{name:'About'}).click()
   await expect(page.getByRole('heading',{name:'About us',exact:true})).toBeVisible()
   await expect(page.getByRole('heading',{name:'How buying works'})).toBeVisible()
   await expect(page.locator('.santa-about-points img')).toHaveCount(4)
+  await expect(page.locator('.santa-about-points .santa-about-branch h3')).toHaveText([
+    'Browse available stock','Inspect and test drive','Review a written quote','Complete the handover',
+  ])
   await expect(page.locator('main .social-links')).toHaveCount(0)
   await nav.getByRole('link',{name:'Contact'}).click()
   await expect(page.getByRole('heading',{name:'Contact us',exact:true})).toBeVisible()
