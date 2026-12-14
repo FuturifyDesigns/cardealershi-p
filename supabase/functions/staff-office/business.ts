@@ -63,7 +63,7 @@ export async function saveRecord(admin: SupabaseClient, staff: Staff, table: str
   }
   assert(Object.hasOwn(permissions, table), "Your role cannot change this record", 403);
   assert(permissions[table][1].split(" ").includes(staff.role), "Your role cannot change this record", 403);
-  assert(!id || !["payments", "interactions"].includes(table), "This record is immutable", 409);
+  assert(!id || table !== "payments", "Payment records are permanent once saved", 409);
 
   const values = validate(table, input, Boolean(id)) as Record<string, unknown>;
   const changes = { ...values };
@@ -187,6 +187,36 @@ export async function saveRecord(admin: SupabaseClient, staff: Staff, table: str
   }
   const catalogue = table === "vehicles" || table === "deals" || table === "orders";
   return { id: recordId, catalogue };
+}
+
+export async function deleteRecord(admin: SupabaseClient, staff: Staff, table: string, id: number) {
+  assert(Object.hasOwn(permissions, table), "Your role cannot change this record", 403);
+  assert(permissions[table][1].split(" ").includes(staff.role), "Your role cannot change this record", 403);
+  const deletable = ["interactions", "leads", "customers", "suppliers", "expenses", "orders", "payments", "instalments"];
+  assert(deletable.includes(table), "This record cannot be deleted", 403);
+  const rows = await visible(admin, table, staff, id);
+  const record = rows[0];
+  assert(record, "Record not found", 404);
+  if (table === "orders") assert(record.status !== "received", "Received purchase orders cannot be deleted", 409);
+  if (table === "customers") {
+    const { data: deals } = await admin.from("deals").select("id").eq("customer_id", id).limit(1);
+    assert(!deals?.length, "Remove or reassign linked sales before deleting this customer", 409);
+  }
+  if (table === "suppliers") {
+    const { data: vehicles } = await admin.from("vehicles").select("id").eq("supplier_id", id).limit(1);
+    const { data: orders } = await admin.from("orders").select("id").eq("supplier_id", id).limit(1);
+    assert(!vehicles?.length && !orders?.length, "This supplier is linked to vehicles or purchase orders", 409);
+  }
+  if (table === "leads") {
+    await admin.from("interactions").delete().eq("lead_id", id);
+  }
+  if (table === "customers") {
+    await admin.from("interactions").delete().eq("customer_id", id);
+  }
+  const { error } = await admin.from(table).delete().eq("id", id);
+  if (error) throw httpError(error.message, 400);
+  await writeAudit(admin, staff.id, "delete", table, id, String(record.status ?? record.stage ?? record.channel ?? "") || null);
+  return { ok: true, catalogue: false };
 }
 
 export { dealSummary, visible };

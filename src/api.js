@@ -20,8 +20,30 @@ export async function api(path, options = {}) {
 }
 
 export const pula = cents => new Intl.NumberFormat('en-BW', { style: 'currency', currency: 'BWP', maximumFractionDigits: 2, minimumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100)
-export const distance = value => new Intl.NumberFormat('en-BW').format(value) + ' km'
+export const distance = value => value == null || value === '' ? '' : new Intl.NumberFormat('en-BW').format(value) + ' km'
 export const title = label => String(label || '').replace(/(^|[-_ ])([a-z])/g, (_, separator, char) => (separator ? ' ' : '') + char.toUpperCase())
+export function formatDateTime(value) {
+  if (!value) return '—'
+  const date = value instanceof Date ? value : new Date(value)
+  if (!Number.isFinite(date.getTime())) return String(value)
+  return new Intl.DateTimeFormat(undefined, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(date)
+}
+export function formatDate(value) {
+  if (!value) return '—'
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(value))) {
+    const [year, month, day] = String(value).split('-').map(Number)
+    const date = new Date(year, month - 1, day)
+    if (!Number.isFinite(date.getTime())) return String(value)
+    return new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
+  }
+  return formatDateTime(value).replace(/,.+$/, '')
+}
 export const asset = path => {
   if (path === '/santa-motors-logo.png' || path === '/motorhouse-mark.png') path = '/santa-motors-transparent.png'
   if (!path) return import.meta.env.BASE_URL + 'cars/hero.jpg'

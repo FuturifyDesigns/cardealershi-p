@@ -183,6 +183,12 @@ td:has(.text-button){white-space:nowrap}
 .record-dialog{width:min(760px,calc(100% - 20px))}
 .record-dialog h2{margin-bottom:14px}
 .record-fields .wide{grid-column:1/-1}
+.record-section{grid-column:1/-1;display:grid;gap:12px;padding:14px;border:1px solid #d5e1d4;border-radius:10px;background:#fbfcfb;margin-bottom:4px}
+.record-section+.record-section{margin-top:8px}
+.record-readonly{background:#f3f6f2}
+.record-section-copy h3{margin:0;font-size:15px}
+.record-section-copy p{margin:4px 0 0;font-size:13px;color:#55675b}
+.record-form>.record-section .record-fields{margin:0}
 .record-extras{display:grid;gap:11px;margin-top:16px;padding-top:13px;border-top:1px solid var(--line)}
 .record-extras h3{font-size:18px;margin:5px 0 0}
 .record-extras>.button{justify-self:start}

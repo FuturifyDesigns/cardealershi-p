@@ -154,7 +154,7 @@ test('manager provisions staff and assignments and revocations reach an open sal
 
 test('purchase receipt, quote, stock sync, deposits, instalments, profit and exports',async({page,request,playwright,baseURL})=>{
   const staff=await signIn(request,'owner')
-  const supplierId=await create(request,'suppliers',{name:'Test Auction',type:'Auction'})
+  const supplierId=await create(request,'suppliers',{name:'Test Supplier',type:'Supplier'})
   const vehicleId=await create(request,'vehicles',{...listing,status:'incoming',supplier_id:supplierId,photos:[]})
   const orderId=await create(request,'orders',{supplier_id:supplierId,vehicle_id:vehicleId,description:'Vehicle acquisition',cost:145000,delivery_date:date,status:'ordered'})
   await patch(request,'orders',orderId,{status:'received'})
@@ -321,7 +321,7 @@ test('about, contact, carousel and sign-in portal work from public navigation',a
   await page.goto('/')
   await expect(page.locator('.motor-hero .auto-gallery img')).toHaveCount(2)
   await expect(page.getByRole('heading',{name:'SANTA MOTORS',exact:true})).toBeVisible()
-  const services=page.getByRole('region',{name:'What we do'})
+  const services=page.getByRole('region',{name:'Discover your next vehicle'})
   await expect(services.getByRole('heading',{level:3})).toHaveText('Explore the showroom')
   await expect(services.getByRole('link',{name:'See available vehicles'})).toHaveAttribute('href','/showroom')
   const nav=page.getByRole('navigation',{name:'Main navigation'})

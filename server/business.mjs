@@ -170,6 +170,36 @@ export function removeInstalment(staff,id) {
   })
 }
 
+export function deleteRecord(staff,table,id) {
+  return transaction(() => {
+    assert(Object.hasOwn(fields,table) && permissionsWrite(table,staff.role),'Your role cannot change this record',403)
+    const deletable = ['interactions','leads','customers','suppliers','expenses','orders','payments','instalments']
+    assert(deletable.includes(table),'This record cannot be deleted',403)
+    const record = visible(table,staff,id)[0]
+    assert(record,'Record not found',404)
+    if (table === 'orders') assert(record.status !== 'received','Received purchase orders cannot be deleted',409)
+    if (table === 'customers') assert(!one('SELECT id FROM deals WHERE customer_id=? LIMIT 1',id),'Remove or reassign linked sales before deleting this customer',409)
+    if (table === 'suppliers') {
+      assert(!one('SELECT id FROM vehicles WHERE supplier_id=? LIMIT 1',id),'This supplier is linked to vehicles or purchase orders',409)
+      assert(!one('SELECT id FROM orders WHERE supplier_id=? LIMIT 1',id),'This supplier is linked to vehicles or purchase orders',409)
+    }
+    if (table === 'leads') run('DELETE FROM interactions WHERE lead_id=?',id)
+    if (table === 'customers') run('DELETE FROM interactions WHERE customer_id=?',id)
+    run('DELETE FROM '+table+' WHERE id=?',id)
+    audit(staff,'delete',table,id,record.status ?? record.stage ?? record.channel ?? null)
+    return {ok:true}
+  })
+}
+
+function permissionsWrite(table, role) {
+  const access = {
+    vehicles:'owner manager',suppliers:'owner manager',customers:'owner manager sales',leads:'owner manager sales',
+    interactions:'owner manager sales',deals:'owner manager sales',instalments:'owner manager accountant',
+    payments:'owner manager accountant sales',expenses:'owner manager accountant',orders:'owner manager',
+  }[table]
+  return access?.split(' ').includes(role)
+}
+
 export function removeVehicle(staff,id) {
   assert(['owner','manager'].includes(staff.role),'Only the Owner or Manager can delete showroom vehicles',403)
   return transaction(() => {

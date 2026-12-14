@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ArrowRight, ArrowUpRight, Calendar, CarFront, CircleCheck, Gauge, MapPin, Menu, Settings2, X } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, Calendar, CarFront, CircleCheck, Fuel, Gauge, MapPin, Menu, Settings2, X } from 'lucide-react'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 
@@ -219,17 +219,27 @@ function EnquiriesUnavailable(){
   return <p className="coming-soon">Online enquiries are temporarily unavailable. Please contact the dealership directly.</p>
 }
 
+function incompleteListing(vehicle) {
+  return !vehicle.trim || vehicle.mileage == null || !vehicle.transmission || !vehicle.fuel || !vehicle.colour || !vehicle.body_type || !vehicle.description
+}
+
 function VehicleCard({vehicle}) {
   const detail = hrefFor('/vehicle/'+vehicle.id)
+  const label = [vehicle.year, vehicle.condition && title(vehicle.condition)].filter(Boolean).join(' · ')
   return <article className="vehicle-card">
     <a className="vehicle-photo" href={detail} aria-label={'View '+vehicleName(vehicle)}>
       {vehicle.photos?.length ? <AutoGallery photos={vehicle.photos} label={vehicleName(vehicle)}/> : <CarFront size={68}/>}
       <span className={'availability '+vehicle.status}>{title(vehicle.status)}</span>
     </a>
     <div className="vehicle-body">
-      <p className="vehicle-label">{vehicle.year} · {title(vehicle.condition)}</p>
+      {label && <p className="vehicle-label">{label}</p>}
       <h3><a href={detail}>{vehicle.make} {vehicle.model}</a></h3>
-      <div className="spec-line"><span><Gauge size={16}/>{distance(vehicle.mileage)}</span>{vehicle.transmission && <span><Settings2 size={16}/>{vehicle.transmission}</span>}</div>
+      <div className="spec-line">
+        {vehicle.mileage != null && <span><Gauge size={16}/>{distance(vehicle.mileage)}</span>}
+        {vehicle.transmission && <span><Settings2 size={16}/>{vehicle.transmission}</span>}
+        {vehicle.fuel && <span><Fuel size={16}/>{vehicle.fuel}</span>}
+      </div>
+      {incompleteListing(vehicle) && <p className="vehicle-note">Ask the office for more information about this vehicle.</p>}
       <div className="vehicle-bottom"><strong>{pula(vehicle.price)}</strong><a className="round-link" href={detail} aria-label={'Details for '+vehicleName(vehicle)}><ArrowUpRight size={19}/></a></div>
     </div>
   </article>
@@ -241,9 +251,9 @@ function VehicleDetail({vehicle,brand,mode,onRequest}) {
   const stockNumber = 'SM-'+String(vehicle.id).padStart(4,'0')
   const specs = [
     ['Stock number',stockNumber],['Year',vehicle.year],['Make',vehicle.make],['Model',vehicle.model],['Trim',vehicle.trim],
-    ['Mileage',distance(vehicle.mileage)],['Colour',vehicle.colour],['Body type',vehicle.body_type],['Fuel',vehicle.fuel],
-    ['Transmission',vehicle.transmission],['Drivetrain',vehicle.drivetrain],['Condition',title(vehicle.condition)],
-  ]
+    ['Mileage',vehicle.mileage != null ? distance(vehicle.mileage) : ''],['Colour',vehicle.colour],['Body type',vehicle.body_type],['Fuel',vehicle.fuel],
+    ['Transmission',vehicle.transmission],['Drivetrain',vehicle.drivetrain],['Condition',vehicle.condition ? title(vehicle.condition) : ''],
+  ].filter(([,value]) => value)
   const whatsapp = whatsappLink(brand,'Hi Santa Motors, I would like to enquire about the '+vehicleName(vehicle)+' ('+stockNumber+').')
   return <div className="shell detail-page">
     <a className="back-link" href={showroomLink}>Back to showroom <ArrowRight size={15}/></a>
@@ -257,10 +267,11 @@ function VehicleDetail({vehicle,brand,mode,onRequest}) {
       <div className="detail-content"><span className={'availability '+vehicle.status}>{title(vehicle.status)}</span><p className="overline">{vehicle.year} · {title(vehicle.condition)}</p>
         <h1>{vehicle.make} {vehicle.model}</h1><strong className="detail-price">{pula(vehicle.price)}</strong>
         <h2>Vehicle specifications</h2>
-        <dl className="detail-specs">{specs.filter(([,value])=>value).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+        <dl className="detail-specs">{specs.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+        {incompleteListing(vehicle) && <p className="vehicle-note">Ask the office for more information about this vehicle.</p>}
         <section className="detail-notes"><h2>Condition and service history</h2>
           {vehicle.description && <p className="preserve">{vehicle.description}</p>}
-          <p className="preserve">{vehicle.service_history || 'Ask about service records and condition notes for this vehicle.'}</p>
+          <p className="preserve">{vehicle.service_history || 'Ask the office for service records and condition notes for this vehicle.'}</p>
         </section>
         <section className="finance"><h2>Financing enquiries</h2>
           {vehicle.financing && <p className="preserve">{vehicle.financing}</p>}

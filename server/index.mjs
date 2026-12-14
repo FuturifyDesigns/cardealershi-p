@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path'
 import { once } from 'node:events'
 import { all, one, run, insert, update, transaction, audit, digest, random, hashPassword, verifyPassword, settings, today, demo, uploads, saveBackup } from './db.mjs'
 import { assert, validate, fields, email, date, choice, isSellerRequest, catalog, visible, permissions } from './fields.mjs'
-import { dealSummary, saveRecord, removeInstalment, removeVehicle, report, reviewSellerRequest,linkBuyerCustomer } from './business.mjs'
+import { dealSummary, saveRecord, deleteRecord, removeInstalment, removeVehicle, report, reviewSellerRequest,linkBuyerCustomer } from './business.mjs'
 import { sendDocumentFile, sendDocument, sendWorkbook, money } from './documents.mjs'
 import { refreshReminders, sendEmail, smtpReady } from './reminders.mjs'
 
@@ -358,12 +358,17 @@ app.delete('/api/staff/records/vehicles/:id',allow('owner','manager'),(req,res) 
   event('change')
   res.json({ok:true})
 })
+app.delete('/api/staff/records/:table/:id',(req,res) => {
+  deleteRecord(req.staff,req.params.table,idOf(req))
+  event('change')
+  res.json({ok:true})
+})
 app.post('/api/staff/records/:table',(req,res) => save(req,res))
 app.patch('/api/staff/records/:table/:id',(req,res) => save(req,res,idOf(req)))
 function save(req,res,id) {
   const {table} = req.params
   assert(Object.hasOwn(permissions,table) && permissions[table][1].split(' ').includes(req.staff.role),'Your role cannot change this record',403)
-  assert(!id || !['payments','interactions'].includes(table),'This record is immutable',409)
+  assert(!id || table !== 'payments','Payment records are permanent once saved',409)
   const input = {...req.body}
   if (req.staff.role === 'sales' && table === 'deals') input.salesperson_id = req.staff.id
   if (req.staff.role === 'sales' && ['customers','leads'].includes(table)) input.assigned_to = req.staff.id

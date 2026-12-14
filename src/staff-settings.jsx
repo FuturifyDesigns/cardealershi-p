@@ -1,6 +1,6 @@
 import React,{useEffect,useState} from 'react'
 import { Download } from 'lucide-react'
-import { api,backend,pula,title,exportReport } from './api'
+import { api,backend,formatDateTime,pula,title,exportReport } from './api'
 import { useSupabase } from './supabase'
 import { Notice } from './main'
 import { DataTable,find,relatedLabel,StaffVehicle,vehicleForLink } from './staff-record'
@@ -48,7 +48,7 @@ export function Audit({data}){
     api('/staff/audit').then(rows=>{if(alive){setRows(rows);setError('')}}).catch(error=>{if(alive)setError(error.message)})
     return ()=>{alive=false}
   },[data])
-  return <div className="staff-panel"><Notice error>{error}</Notice><DataTable columns={[['created_at','Date and time (UTC)'],['staff_name','Staff member'],['action','Action'],['entity','Area'],['record_id','Record'],['details','Details']]} rows={rows}/></div>
+  return <div className="staff-panel"><Notice error>{error}</Notice><DataTable columns={[['created_at','Date and time'],['staff_name','Staff member'],['action','Action'],['entity','Area'],['record_id','Record'],['details','Details']]} rows={rows} render={(item,key)=>key==='created_at'?formatDateTime(item.created_at):item[key]??'—'}/></div>
 }
 const canManage = person => ['accountant','sales'].includes(person.role)
 const assignableRoles = Object.entries(roles).filter(([role])=>role==='accountant' || role==='sales')

@@ -60,11 +60,11 @@ export const photos = value => {
 }
 const t = string
 export const fields = {
-  vehicles: {vin:value => t(24,true)(value).toUpperCase(), make:t(70,true), model:t(70,true), trim:t(80),
+  vehicles: {vin:value => { const result = t(24)(value); return result ? result.toUpperCase() : null }, make:t(70,true), model:t(70,true), trim:t(80),
     year:integer(1900,new Date().getFullYear()+1), mileage:integer(0,3000000), transmission:t(35), fuel:t(35), colour:t(40), body_type:t(40), drivetrain:t(35), service_history:t(3000),
     condition:choice('new','used'), status:choice('available','reserved','sold','incoming','hidden'),
-    price:cash(), purchase_price:cash(), supplier_id:ref('suppliers'), description:t(4000), financing:t(2000), photos},
-  suppliers: {name:t(140,true),type:choice('Supplier','Auction','Private seller','Trade-in'),email,phone:t(36),notes:t(2000)},
+    price:cash(), purchase_price:value => value == null || value === '' ? null : cash()(value), supplier_id:ref('suppliers'), description:t(4000), financing:t(2000), photos},
+  suppliers: {name:t(140,true),type:choice('Supplier','Private seller','Trade-in'),email,phone:t(36),notes:t(2000)},
   customers: {name:t(140,true),email,phone:t(36),preferences:t(2000),assigned_to:ref('staff')},
   leads: {kind:choice('enquiry','test-drive','reservation','valuation','consignment','contact'),name:t(140,true),email,phone:t(36),
     message:t(3000),vehicle_id:ref('vehicles'),customer_id:ref('customers'),requested_at:date,car_details:t(1000),

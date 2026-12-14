@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { cors, json, requireStaff, today, httpError } from "./auth.ts";
-import { saveRecord, dealSummary, visible } from "./business.ts";
+import { saveRecord, deleteRecord, dealSummary, visible } from "./business.ts";
 import { exportDocument } from "./pdf.ts";
 import { linkCustomer, manageTeam, passwordChange, remindStaff, reviewSubmission, staffVehicles } from "./office-flows.ts";
 
@@ -25,7 +25,7 @@ function parseFilters(url: URL) {
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   try {
     const url = new URL(req.url);
     const path = url.pathname.replace(/.*\/staff-office/, "") || "/";
@@ -154,6 +154,14 @@ Deno.serve(async (req) => {
       delete changes.id;
       const result = await saveRecord(admin, staff, table, id, changes);
       return json(result, id ? 200 : 201);
+    }
+    if (path === "/delete-record" && req.method === "POST") {
+      const { staff, admin } = await requireStaff(req);
+      const body = await req.json();
+      const table = String(body.table || "");
+      const id = Number(body.id);
+      assert(Number.isFinite(id), "Record not found", 404);
+      return json(await deleteRecord(admin, staff, table, id));
     }
     throw httpError("Endpoint not found", 404);
   } catch (error) {

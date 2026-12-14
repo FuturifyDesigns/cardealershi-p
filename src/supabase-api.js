@@ -216,6 +216,18 @@ async function removeInstalment(id) {
   return data || { ok: true }
 }
 
+async function deleteRecord(table, id) {
+  await currentStaff()
+  const response = await staffOffice('/delete-record', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ table, id: Number(id) }),
+  })
+  const json = await response.json().catch(() => ({}))
+  if (!response.ok) fail(json.error || 'Unable to delete record', response.status)
+  return json
+}
+
 async function dealSummary(id) {
   await currentStaff()
   const { data: deal } = await supabase.from('deals').select('*').eq('id', id).single()
@@ -398,6 +410,7 @@ export async function supabaseApi(path, options = {}) {
     const id = parts[3]
     if (method === 'POST') return saveRecord(table, null, body)
     if (method === 'PATCH') return saveRecord(table, id, body)
+    if (method === 'DELETE' && id) return deleteRecord(table, id)
   }
   if (path === '/staff/message' && method === 'POST') {
     const staff = await currentStaff()
@@ -445,7 +458,8 @@ export function watchSupabase(scope, refresh, onError) {
         lastRefresh = Date.now()
       }
     } catch (error) {
-      if (!signal.aborted) onError?.(error)
+      // Idle tabs and dropped websockets should not surface as workspace failures.
+      if (!signal.aborted && !document.hidden && error?.name !== 'AbortError') onError?.(error)
     } finally {
       checking = false
       if (queued) { queued = false; void check() }
@@ -464,10 +478,16 @@ export function watchSupabase(scope, refresh, onError) {
       const {data:{session}}=await client.auth.getSession()
       if(session)await client.realtime.setAuth(session.access_token)
     }
-    if(!signal.aborted)channel.subscribe(status=>{if(status==='SUBSCRIBED')void check()})
+    if(!signal.aborted)channel.subscribe(status=>{
+      if(status==='SUBSCRIBED')void check()
+      if(status==='CHANNEL_ERROR' || status==='TIMED_OUT'){
+        // Fall back to polling; avoid noisy failures when the tab sits idle.
+        void check()
+      }
+    })
   }
-  void subscribe().catch(error=>{if(!signal.aborted)onError?.(error)})
-  const timer = setInterval(check, 8000)
+  void subscribe().catch(()=>{ if(!signal.aborted) void check() })
+  const timer = setInterval(()=>{ if(!document.hidden) void check() }, 12000)
   document.addEventListener('visibilitychange', check)
   window.addEventListener('online', check)
   window.addEventListener('focus', check)

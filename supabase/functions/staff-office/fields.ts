@@ -70,13 +70,13 @@ const id = (value: unknown) => value == null || value === "" ? null : integer(1,
 
 export const fields: Record<string, Record<string, (v: unknown) => unknown>> = {
   vehicles: {
-    vin: (v) => t(24, true)(v).toUpperCase(), make: t(70, true), model: t(70, true), trim: t(80),
+    vin: (v) => (t(24)(v) || "").toUpperCase() || null, make: t(70, true), model: t(70, true), trim: t(80),
     year: integer(1900, new Date().getFullYear() + 1), mileage: integer(0, 3000000), transmission: t(35), fuel: t(35), colour: t(40),
     body_type: t(40), drivetrain: t(35), service_history: t(3000),
     condition: choice("new", "used"), status: choice("available", "reserved", "sold", "incoming", "hidden"),
-    price: cash(), purchase_price: cash(), supplier_id: id, description: t(4000), financing: t(2000), photos,
+    price: cash(), purchase_price: (v) => v == null || v === "" ? null : cash()(v), supplier_id: id, description: t(4000), financing: t(2000), photos,
   },
-  suppliers: { name: t(140, true), type: choice("Supplier", "Auction", "Private seller", "Trade-in"), email, phone: t(36), notes: t(2000) },
+  suppliers: { name: t(140, true), type: choice("Supplier", "Private seller", "Trade-in"), email, phone: t(36), notes: t(2000) },
   customers: { name: t(140, true), email, phone: t(36), preferences: t(2000), assigned_to: id },
   leads: {
     kind: choice("enquiry", "test-drive", "reservation", "valuation", "consignment", "contact"), name: t(140, true), email, phone: t(36),

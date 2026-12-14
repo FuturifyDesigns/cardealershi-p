@@ -34,11 +34,13 @@ function StaffApp({brand}) {
   const menuButton=useRef(null)
   const drawerCloseButton=useRef(null)
   const requestVersion=useRef(0)
+  const editorOpen=useRef(false)
   const needsPassword=staff?.must_change_password&&!staff.password_deferred
   const canSync=Boolean(staff&&!needsPassword)
   const staffId=staff?.id
   const staffRole=staff?.role
   const staffPolls=staff?.pollUpdates
+  editorOpen.current=Boolean(editor)
   function closeDrawer(){
     setDrawer(false)
     menuButton.current?.focus()
@@ -81,10 +83,13 @@ function StaffApp({brand}) {
   },[])
   useEffect(()=>{
     if(!canSync)return
-    const sync=()=>refresh().catch(handle)
+    const sync=()=>{
+      if(editorOpen.current)return
+      refresh().catch(handle)
+    }
     let timer
     if(useSupabase || staffPolls){
-      const stop=watchUpdates('/staff/updates',refresh,handle)
+      const stop=watchUpdates('/staff/updates',sync,handle)
       return ()=>{stop();requestVersion.current++}
     }
     const stream=new EventSource(backend+'/api/events')
@@ -140,7 +145,11 @@ function StaffApp({brand}) {
   const rows=(data[table]||[]).filter(item=>sellerQueue ? isSellerRequest(item.kind) : table!=='leads' || !['owner','manager'].includes(staff.role) || !isSellerRequest(item.kind))
   const open=(section,record)=>setEditor({section,record})
   const canAdd=!sellerQueue&&info?.write.includes(staff.role)
-  async function changed(message='Changes saved'){await refresh();setEditor(null);setToast(message)}
+  async function changed(message='Changes saved'){
+    setEditor(null)
+    setToast(message)
+    refresh().catch(handle)
+  }
   const workspaceBrand=data.brand||{name:'SANTA MOTORS',location:'',email:'',phone:'',logo:'/santa-motors-logo.png'}
   return <div className="staff-app">
     <aside id="staff-sidebar" className={'staff-sidebar '+(drawer?'open':'')}>

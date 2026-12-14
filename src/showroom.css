@@ -44,6 +44,7 @@
 .motor-public .vehicle-card:hover{border-color:#a4b38a;box-shadow:0 12px 28px #0008}
 .motor-public .vehicle-photo,.motor-public .detail-photo{background:#242731;color:#c2c9d7}
 .motor-public .vehicle-label,.motor-public .spec-line{color:#b5b9c6}
+.motor-public .vehicle-note{margin:0;font-size:12px;line-height:1.4;color:#aeb6c0}
 .motor-public .vehicle-bottom{border-color:var(--line)}
 .motor-public .round-link{background:#242730;color:#f5f6f9}
 .motor-public .round-link:hover{background:var(--green);color:#161a0e}

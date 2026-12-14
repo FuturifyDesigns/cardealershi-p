@@ -1,8 +1,8 @@
 import React,{useEffect,useRef,useState} from 'react'
 import { CarFront,Download,X } from 'lucide-react'
-import { api,asset,distance,downloadDocument,pula,title,vehicleName } from './api'
+import { api,asset,distance,downloadDocument,formatDate,formatDateTime,pula,title,vehicleName } from './api'
 import { Notice } from './main'
-import { isSellerRequest,modules,currency } from './staff-fields'
+import { deletableModules,isSellerRequest,leadCustomerFields,leadStaffFields,modules,currency } from './staff-fields'
 
 export const find=(data,table,id)=>data[table]?.find(item=>item.id===Number(id))
 export function vehicleForLink(data,table,id){
@@ -38,7 +38,12 @@ export function relatedLabel(data,table,item){
   if(table==='deals')return '#'+item.id+' · '+(find(data,'vehicles',item.vehicle_id)?.model||'Vehicle')+' · '+(find(data,'customers',item.customer_id)?.name||'Customer')
   return item.name||'#'+item.id
 }
-const labels={assigned_to:'Assigned salesperson',requested_at:'Requested date',car_details:'Submitted vehicle details',agreed:'Agreed price',vin:'VIN',body_type:'Body type',drivetrain:'Drivetrain',service_history:'Service history',purchase_price:'Purchase price (BWP)',price:'Asking price (BWP)',amount:'Amount (BWP)'}
+const labels={
+  assigned_to:'Assigned salesperson',requested_at:'Requested date',car_details:'Submitted vehicle details',
+  agreed:'Agreed price',vin:'VIN',body_type:'Body type',drivetrain:'Drivetrain',service_history:'Service history',
+  purchase_price:'Purchase price (BWP)',price:'Asking price (BWP)',amount:'Amount (BWP)',supplier_id:'Supplier',
+  customer_id:'Linked customer',vehicle_id:'Vehicle',follow_up:'Follow-up date',created_at:'Recorded at',
+}
 export const fieldLabel=key=>labels[key]||title(key.replace(/_id$/,''))
 export function display(data,info,item,key){
   const value=item[key]
@@ -46,6 +51,8 @@ export function display(data,info,item,key){
   if(table)return value?relatedLabel(data,table,find(data,table,value))||'#'+value:'—'
   if(currency.has(key))return pula(value)
   if(['status','stage','kind','payment_type'].includes(key))return title(value)
+  if(key==='created_at'||String(key).endsWith('_at')&&String(value).includes('T'))return formatDateTime(value)
+  if(info.fields[key]?.type==='date'||/_date$/.test(key)||key==='follow_up'||key==='requested_at')return formatDate(value)
   return value??'—'
 }
 export function recordCell(data,info,item,key){
@@ -89,6 +96,41 @@ function Document({type,id,children,wordEnabled}){
   </div>
 }
 
+function StableField({as:Tag='input',value,onChange,disabled,readOnly,...props}){
+  const [local,setLocal]=useState(value==null?'':String(value))
+  const focused=useRef(false)
+  useEffect(()=>{
+    if(!focused.current)setLocal(value==null?'':String(value))
+  },[value])
+  return <Tag
+    {...props}
+    disabled={disabled}
+    readOnly={readOnly}
+    value={local}
+    onFocus={event=>{focused.current=true;props.onFocus?.(event)}}
+    onBlur={event=>{
+      focused.current=false
+      setLocal(value==null?'':String(value))
+      props.onBlur?.(event)
+    }}
+    onChange={event=>{
+      const next=event.target.value
+      setLocal(next)
+      onChange?.(next)
+    }}
+  />
+}
+
+function FieldGroup({title,hint,children,readonly=false}){
+  return <section className={'record-section'+(readonly?' record-readonly':'')}>
+    <div className="record-section-copy">
+      <h3>{title}</h3>
+      {hint&&<p>{hint}</p>}
+    </div>
+    <div className="record-fields">{children}</div>
+  </section>
+}
+
 export function RecordDialog({section,record:initialRecord,staff,data,close,changed,open}){
   const info=modules[section]
   const record=(initialRecord?.id&&find(data,section,initialRecord.id))||initialRecord
@@ -98,7 +140,9 @@ export function RecordDialog({section,record:initialRecord,staff,data,close,chan
   const publishDraft=section==='vehicles' && record?.sellerRequest
   const buyerLead=section==='leads' && !isSellerRequest(record?.kind)
   const pendingSellerReview=sellerLead && !record.vehicle_id && !['declined','closed'].includes(record.status)
-  const readonly=!info.write.includes(staff.role)||Boolean(record?.id&&(['payments','interactions'].includes(section)||section==='deals'&&['sold','cancelled'].includes(record.stage)))
+  const lockCustomer=Boolean(record?.id && section==='leads')
+  const readonly=!info.write.includes(staff.role)||Boolean(record?.id&&(section==='payments'||section==='deals'&&['sold','cancelled'].includes(record.stage)))
+  const canDelete=Boolean(record?.id && !publishDraft && deletableModules[section]?.includes(staff.role) && !(section==='orders'&&record.status==='received') && !(section==='vehicles'&&['reserved','sold'].includes(record.status)))
   const [error,setError]=useState('')
   const [busy,setBusy]=useState(false)
   const [message,setMessage]=useState('')
@@ -113,7 +157,7 @@ export function RecordDialog({section,record:initialRecord,staff,data,close,chan
     .filter(([key])=>!(publishDraft && key==='status') && !(staff.role==='sales'&&['salesperson_id','assigned_to'].includes(key)))
     .map(([key,field])=>{
       const initial=record?.[key]??(field.options?.[0]||'')
-      return [key,field.type==='money'&&initial!==''?initial/100:field.type==='photos'?[]:initial]
+      return [key,field.type==='money'&&initial!==''?String(initial/100):field.type==='photos'?[]:initial==null?'':String(initial)]
     }))
   const form={...liveFields,...Object.fromEntries(Object.entries(draft).map(([key,change])=>[key,change.value]))}
   const changedElsewhere=Boolean(record?.id&&(
@@ -140,7 +184,7 @@ export function RecordDialog({section,record:initialRecord,staff,data,close,chan
     let alive=true
     api('/staff/summary/'+record.id).then(result=>{if(alive)setSummary(result)}).catch(error=>{if(alive)setError(error.message)})
     return ()=>{alive=false}
-  },[section,record?.id,data])
+  },[section,record?.id,data.deals])
   async function save(event){
     event.preventDefault()
     if(changedElsewhere){setError('Reopen this record to work with the latest details.');return}
@@ -179,16 +223,12 @@ export function RecordDialog({section,record:initialRecord,staff,data,close,chan
     finally{setBusy(false)}
   }
   async function remove(){
-    if(!window.confirm('Remove this scheduled instalment?'))return
-    try{await api('/staff/records/instalments/'+record.id,{method:'DELETE'});await changed('Instalment removed')}
-    catch(error){setError(error.message)}
-  }
-  async function removeVehicle(){
-    if(!window.confirm('Delete this vehicle from the showroom? This cannot be undone.'))return
+    const label=info.noun
+    if(!window.confirm('Delete this '+label+'? This cannot be undone.'))return
     setError('');setBusy(true)
     try{
-      await api('/staff/records/vehicles/'+record.id,{method:'DELETE'})
-      await changed('Vehicle deleted from the showroom')
+      await api('/staff/records/'+section+'/'+record.id,{method:'DELETE'})
+      await changed(title(label)+' deleted')
     }catch(error){setError(error.message)}
     finally{setBusy(false)}
   }
@@ -208,6 +248,46 @@ export function RecordDialog({section,record:initialRecord,staff,data,close,chan
   }
   const history=record?.id&&data.interactions?.filter(item=>item[section==='leads'?'lead_id':'customer_id']===record.id)
   const customerDeals=record?.id&&data.deals?.filter(item=>item.customer_id===record.id)
+  function fieldLocked(key){
+    if(readonly)return true
+    if(sellerLead && (['kind','vehicle_id'].includes(key) || key==='status'&&['closed','declined'].includes(record.status)))return true
+    if(lockCustomer && leadCustomerFields.includes(key))return true
+    return false
+  }
+  function renderField(key){
+    const field=info.fields[key]
+    if(!field||!Object.hasOwn(form,key))return null
+    const locked=fieldLocked(key)
+    const limits = key==='year' ? {min:1900,max:new Date().getFullYear()+1} : key==='mileage' ? {min:0,max:3000000} : field.type==='money' ? {min:(['payments','instalments','expenses','deals'].includes(section) || publishDraft&&key==='price') ? .01 : 0,max:999999999.99} : {}
+    const required=field.required || (routingRequired&&['assigned_to','follow_up'].includes(key))
+    const linkedVehicle=vehicleForLink(data,field.table,form[key])
+    const values=field.table?(data[field.table]||[]).filter(item=>key!=='assigned_to'||section!=='leads'||item.role==='sales'&&item.active!==false&&item.active!==0).map(item=>[item.id,relatedLabel(data,field.table,item)]):field.options?.filter(item=>!sellerLead || key!=='status' || item===record.status || !['approved','declined'].includes(item)).map(item=>[item,title(item)])
+    if(values&&form[key]&&!values.some(([id])=>String(id)===String(form[key])))values.push([form[key],title(form[key])])
+    return <div key={key} className={['textarea','photos'].includes(field.type)?'wide':''}>
+      <label htmlFor={'field-'+key}>
+        {fieldLabel(key)}
+        <span className="optional">{required?'Required':'Optional'}</span>
+      </label>
+      {field.type==='textarea'
+        ? <StableField as="textarea" id={'field-'+key} name={key} rows="3" required={required&&!locked} disabled={locked} readOnly={locked} value={form[key]} onChange={value=>setField(key,value)}/>
+        : field.type==='photos'?<>
+          <Photos paths={paths} links={record?.photoLinks} originals={record?.photos} remove={locked?null:index=>editPhotos(paths.filter((_,i)=>i!==index))}/>
+          {!locked&&!publishDraft&&<>
+            <input id={'field-'+key} type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={event=>{setFiles([...event.target.files]);editPhotos(paths)}}/>
+            <p className="field-hint">Upload JPEG, PNG or WebP files only. Image links are not accepted.</p>
+          </>}
+        </>:values
+          ? <select id={'field-'+key} name={key} required={required&&!locked} disabled={locked} value={form[key]} onChange={event=>setField(key,event.target.value)}><option value="">Select {fieldLabel(key).toLowerCase()}</option>{values.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>
+          : <StableField id={'field-'+key} name={key} required={required&&!locked} disabled={locked} readOnly={locked} value={form[key]} onChange={value=>setField(key,value)} type={field.type==='money'?'number':field.type} {...limits} maxLength={key==='vin'?24:field.type==='email'?254:undefined} step={field.type==='money'?'.01':undefined}/>}
+      {linkedVehicle&&<StaffVehicle vehicle={linkedVehicle}/>}
+    </div>
+  }
+  const fieldKeys=Object.keys(form)
+  const groupedLead=section==='leads'
+  const customerKeys=groupedLead?leadCustomerFields.filter(key=>fieldKeys.includes(key)):[]
+  const staffKeys=groupedLead?leadStaffFields.filter(key=>fieldKeys.includes(key)):[]
+  const otherKeys=groupedLead?fieldKeys.filter(key=>!leadCustomerFields.includes(key)&&!leadStaffFields.includes(key)):fieldKeys
+
   return <dialog className="record-dialog" ref={dialog} aria-label={info.noun} onCancel={event=>{event.preventDefault();close()}}><div className="dialog-inner">
     <button className="icon-button close-dialog" aria-label="Close record" onClick={close}><X/></button>
     <h2>{publishDraft?'Approve and publish vehicle':record?.id?title(info.noun)+' #'+record.id:'Add '+info.noun}</h2>
@@ -223,28 +303,21 @@ export function RecordDialog({section,record:initialRecord,staff,data,close,chan
     </section>}
     {routingRequired&&(!form.follow_up||staff.role!=='sales'&&!form.assigned_to)&&<p className="notice">Assign a salesperson and enter a follow-up date to work this enquiry.</p>}
     <form className="record-form" onSubmit={save}>
-      <div className="record-fields">{Object.entries(info.fields).filter(([key])=>Object.hasOwn(form,key)).map(([key,field])=>{
-        const limits = key==='year' ? {min:1900,max:new Date().getFullYear()+1} : key==='mileage' ? {min:0,max:3000000} : field.type==='money' ? {min:(['payments','instalments','expenses','deals'].includes(section) || publishDraft&&key==='price') ? .01 : 0,max:999999999.99} : {}
-        const common={id:'field-'+key,name:key,required:field.required || (routingRequired&&['assigned_to','follow_up'].includes(key)),disabled:readonly || (sellerLead && (['kind','vehicle_id'].includes(key) || key==='status'&&['closed','declined'].includes(record.status))),value:form[key],onChange:event=>setField(key,event.target.value)}
-        const linkedVehicle=vehicleForLink(data,field.table,form[key])
-        const values=field.table?(data[field.table]||[]).filter(item=>key!=='assigned_to'||section!=='leads'||item.role==='sales'&&item.active!==false&&item.active!==0).map(item=>[item.id,relatedLabel(data,field.table,item)]):field.options?.filter(item=>!sellerLead || key!=='status' || item===record.status || !['approved','declined'].includes(item)).map(item=>[item,title(item)])
-        if(values&&common.value&&!values.some(([id])=>String(id)===String(common.value)))values.push([common.value,title(common.value)])
-        return <div key={key} className={['textarea','photos'].includes(field.type)?'wide':''}><label htmlFor={common.id}>{fieldLabel(key)}</label>
-          {field.type==='textarea'?<textarea {...common} rows="3"/>:field.type==='photos'?<>
-            <Photos paths={paths} links={record?.photoLinks} originals={record?.photos} remove={readonly?null:index=>editPhotos(paths.filter((_,i)=>i!==index))}/>
-            {!readonly&&!publishDraft&&<>
-              <input id={common.id} type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={event=>{setFiles([...event.target.files]);editPhotos(paths)}}/>
-              <p className="field-hint">Upload JPEG, PNG or WebP files only. Image links are not accepted.</p>
-            </>}
-          </>:values?<select {...common}><option value="">Select {fieldLabel(key).toLowerCase()}</option>{values.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>:
-          <input {...common} type={field.type==='money'?'number':field.type} {...limits} maxLength={key==='vin'?24:field.type==='email'?254:undefined} step={field.type==='money'?'.01':undefined}/>}
-        {linkedVehicle&&<StaffVehicle vehicle={linkedVehicle}/>}</div>
-      })}</div>
+      {groupedLead?<>
+        <FieldGroup title="Customer enquiry information" hint="Details submitted by the customer. These stay as received and cannot be edited." readonly={lockCustomer}>
+          {customerKeys.map(renderField)}
+        </FieldGroup>
+        <FieldGroup title="Staff follow-up" hint="Assign, update status and schedule the next action here.">
+          {staffKeys.map(renderField)}
+        </FieldGroup>
+        {otherKeys.length>0&&<div className="record-fields">{otherKeys.map(renderField)}</div>}
+      </>:
+      <div className="record-fields">{fieldKeys.map(renderField)}</div>}
       {section==='leads'&&<Photos paths={paths} links={record?.photoLinks} originals={record?.photos}/>}
+      {section==='interactions'&&record?.created_at&&<p className="field-hint">Recorded {formatDateTime(record.created_at)}</p>}
       {!readonly&&<div className="record-actions"><button className="button dark" disabled={busy}>{busy?'Saving…':publishDraft?'Approve & publish':'Save record'}</button>
-        {section==='instalments'&&record?.id&&<button type="button" className="button outline" onClick={remove}>Remove instalment</button>}
-        {section==='vehicles'&&record?.id&&!publishDraft&&['owner','manager'].includes(staff.role)&&!['reserved','sold'].includes(record.status)&&
-          <button type="button" className="button outline" onClick={removeVehicle} disabled={busy}>Delete vehicle</button>}</div>}
+        {canDelete&&<button type="button" className="button outline" onClick={remove} disabled={busy}>Delete {info.noun}</button>}</div>}
+      {readonly&&canDelete&&<div className="record-actions"><button type="button" className="button outline" onClick={remove} disabled={busy}>Delete {info.noun}</button></div>}
     </form>
     {record?.id&&<div className="record-extras">
       {section==='orders'&&<Document wordEnabled={wordEnabled} type="purchase-order" id={record.id}>Purchase order</Document>}
@@ -256,7 +329,15 @@ export function RecordDialog({section,record:initialRecord,staff,data,close,chan
         {record.email&&data.smtpReady&&<button className="button outline" onClick={()=>setShowMessage(!showMessage)}>Compose email</button>}
       </div>}
       {showMessage&&<form className="record-form" onSubmit={contact}><label>Subject<input name="subject" maxLength="160" required/></label><label>Message<textarea name="message" maxLength="3000" required/></label><button className="button dark" disabled={busy}>Send email</button></form>}
-      {['customers','leads'].includes(section)&&<><h3>Interaction history</h3><DataTable columns={[['created_at','Date'],['channel','Channel'],['notes','Notes']]} rows={history||[]}/></>}
+      {['customers','leads'].includes(section)&&<>
+        <h3>Interaction history</h3>
+        <DataTable
+          columns={[['created_at','Date'],['channel','Channel'],['notes','Notes']]}
+          rows={history||[]}
+          render={(item,key)=>key==='created_at'?formatDateTime(item.created_at):item[key]??'—'}
+          action={item=><button className="text-button" onClick={()=>open('interactions',item)}>Open</button>}
+        />
+      </>}
       {section==='customers'&&<><h3>Quotes and purchase history</h3><DataTable columns={[['vehicle_id','Vehicle'],['id','Deal'],['stage','Stage'],['agreed','Value']]} rows={customerDeals||[]} render={(item,key)=>recordCell(data,modules.deals,item,key)} action={item=><button className="text-button" onClick={()=>open('deals',item)}>Open deal</button>}/></>}
     </div>}
   </div></dialog>
@@ -268,8 +349,8 @@ function DealInfo({record,summary,staff,open,wordEnabled}){
   return <><div className="record-actions"><Document wordEnabled={wordEnabled} type="quotation" id={record.id}>Quotation</Document>
     {record.stage==='sold'&&<Document wordEnabled={wordEnabled} type="sales-contract" id={record.id}>Sales contract</Document>}<Document wordEnabled={wordEnabled} type="statement" id={record.id}>Payment statement</Document></div>
     {summary&&<><div className="balances">{[['Paid','paid'],['Outstanding','balance'],['Overdue','overdue']].map(([label,key])=><span key={key}>{label}<strong>{pula(summary[key])}</strong></span>)}</div>
-      <h3>Instalment schedule</h3><DataTable columns={[['due_date','Due date'],['amount','Scheduled'],['remaining','Outstanding'],['status','Status']]} rows={summary.schedule} render={(item,key)=>currency.has(key)?pula(item[key]):item[key]}/>
-      <h3>Payment history</h3><DataTable columns={[['created_at','Recorded'],['amount','Amount'],['kind','Type'],['method','Method']]} rows={summary.payments} render={(item,key)=>key==='amount'?pula(item.amount):item[key]} action={item=><Document wordEnabled={wordEnabled} type="receipt" id={item.id}>Receipt</Document>}/>
+      <h3>Instalment schedule</h3><DataTable columns={[['due_date','Due date'],['amount','Scheduled'],['remaining','Outstanding'],['status','Status']]} rows={summary.schedule} render={(item,key)=>currency.has(key)?pula(item[key]):key==='due_date'?formatDate(item[key]):item[key]}/>
+      <h3>Payment history</h3><DataTable columns={[['created_at','Recorded'],['amount','Amount'],['kind','Type'],['method','Method']]} rows={summary.payments} render={(item,key)=>key==='amount'?pula(item.amount):key==='created_at'?formatDateTime(item.created_at):item[key]} action={item=><Document wordEnabled={wordEnabled} type="receipt" id={item.id}>Receipt</Document>}/>
       {['reserved','sold'].includes(record.stage)&&<div className="record-actions"><button className="button outline" onClick={()=>open('payments',{deal_id:record.id})}>Record payment</button>
         {record.payment_type==='instalment'&&staff.role!=='sales'&&<button className="button outline" onClick={()=>open('instalments',{deal_id:record.id})}>Schedule instalment</button>}</div>}
     </>}
