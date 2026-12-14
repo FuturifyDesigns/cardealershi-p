@@ -1,9 +1,9 @@
 // Fields use "@" for linked records and "|" for choices.
 export const modules = {
  vehicles:['Showroom','vehicle','owner manager','make model year mileage status price','make model trim vin year:number mileage:number condition:used|new status:available|reserved|incoming|hidden price:money purchase_price:money supplier_id:@suppliers transmission:Automatic|Manual|CVT|Other fuel:Petrol|Diesel|Hybrid|Electric|Other colour body_type drivetrain service_history:textarea description:textarea financing:textarea photos:photos','make model year mileage condition status price'],
- leads:['Leads & requests','lead','owner manager sales','name kind vehicle_id assigned_to follow_up status','kind:enquiry|test-drive|reservation|valuation|consignment|contact name email:email phone vehicle_id:@vehicles customer_id:@customers assigned_to:@team status:new|contacted|approved|closed|declined requested_at:date follow_up:date car_details:textarea message:textarea','kind name status'],
+ leads:['Leads & requests','lead','owner manager sales','name kind vehicle_id assigned_to follow_up status','kind:enquiry|test-drive|reservation|valuation|consignment|contact name email:email phone vehicle_id:@vehicles assigned_to:@team status:new|contacted|approved|closed|declined requested_at:date follow_up:date car_details:textarea message:textarea','kind name status'],
  customers:['Customers','customer','owner manager sales','name email phone assigned_to','name email:email phone assigned_to:@team preferences:textarea','name'],
- interactions:['Interactions','interaction','owner manager sales','customer_id lead_id channel notes created_at','customer_id:@customers lead_id:@leads channel:Email|Phone|WhatsApp|In~person|Other notes:textarea','channel notes'],
+ interactions:['Interactions','interaction','owner manager sales','lead_id channel notes created_at','customer_id:@customers lead_id:@leads channel:Email|Phone|WhatsApp|In~person|Other notes:textarea','channel notes'],
  deals:['Sales & quotes','deal','owner manager sales','vehicle_id customer_id salesperson_id stage agreed payment_type','vehicle_id:@vehicles customer_id:@customers salesperson_id:@team agreed:money stage:quote|negotiating|reserved|sold|cancelled payment_type:cash|instalment notes:textarea','vehicle_id customer_id salesperson_id agreed stage payment_type'],
  payments:['Payments','payment','owner manager accountant sales','deal_id amount kind method reference created_at','deal_id:@deals kind:payment|deposit|instalment|final amount:money method:Cash|Bank transfer|Card|Mobile money|Other reference','deal_id kind amount method'],
  instalments:['Instalments','instalment','owner manager accountant','deal_id due_date amount','deal_id:@deals amount:money due_date:date','deal_id amount due_date'],
@@ -13,7 +13,7 @@ export const modules = {
 }
 
 export const leadCustomerFields = ['kind','name','email','phone','message','requested_at','car_details','vehicle_id']
-export const leadStaffFields = ['assigned_to','status','follow_up','customer_id']
+export const leadStaffFields = ['assigned_to','status','follow_up']
 export const deletableModules = {
   interactions:['owner','manager','sales'],
   leads:['owner','manager'],

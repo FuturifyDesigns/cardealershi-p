@@ -42,10 +42,13 @@ const labels={
   assigned_to:'Assigned salesperson',requested_at:'Requested date',car_details:'Submitted vehicle details',
   agreed:'Agreed price',vin:'VIN',body_type:'Body type',drivetrain:'Drivetrain',service_history:'Service history',
   purchase_price:'Purchase price (BWP)',price:'Asking price (BWP)',amount:'Amount (BWP)',supplier_id:'Supplier',
-  customer_id:'Linked customer',vehicle_id:'Vehicle',follow_up:'Follow-up date',created_at:'Recorded at',
+  customer_id:'Customer',vehicle_id:'Vehicle',lead_id:'Related',follow_up:'Follow-up date',created_at:'Recorded at',
 }
 export const fieldLabel=key=>labels[key]||title(key.replace(/_id$/,''))
 export function display(data,info,item,key){
+  if(key==='lead_id'&&!item.lead_id&&item.customer_id){
+    return relatedLabel(data,'customers',find(data,'customers',item.customer_id))||'—'
+  }
   const value=item[key]
   const table=info.fields[key]?.table
   if(table)return value?relatedLabel(data,table,find(data,table,value))||'#'+value:'—'
@@ -56,6 +59,9 @@ export function display(data,info,item,key){
   return value??'—'
 }
 export function recordCell(data,info,item,key){
+  if(key==='lead_id'&&!item.lead_id&&item.customer_id){
+    return relatedLabel(data,'customers',find(data,'customers',item.customer_id))||'—'
+  }
   const table=info.fields[key]?.table
   const vehicle=vehicleForLink(data,table,item[key])
   if(key==='vehicle_id'&&isSellerRequest(item.kind)&&item.photos?.length){
@@ -151,6 +157,7 @@ export function RecordDialog({section,record:initialRecord,staff,data,close,chan
   const [photoEdit,setPhotoEdit]=useState(null)
   const [files,setFiles]=useState([])
   const [draft,setDraft]=useState({})
+  const [about,setAbout]=useState(()=>record?.lead_id||!record?.customer_id?'lead':'customer')
   const savedPhotos=record?.photos||[]
   const paths=photoEdit?.paths||savedPhotos
   const liveFields=Object.fromEntries(Object.entries(info.fields)
@@ -165,6 +172,7 @@ export function RecordDialog({section,record:initialRecord,staff,data,close,chan
     || (photoEdit&&JSON.stringify(photoEdit.base)!==JSON.stringify(savedPhotos))
   ))
   const routingRequired=buyerLead&&!isSellerRequest(form.kind)&&!['closed','declined'].includes(form.status)
+  const aboutLocked=section==='interactions'&&!record?.id&&Boolean(record?.lead_id||record?.customer_id)
   function setField(key,value){
     setDraft(current=>{
       const next={...current}
@@ -172,6 +180,18 @@ export function RecordDialog({section,record:initialRecord,staff,data,close,chan
       else next[key]={value,base:current[key]?.base??liveFields[key]}
       return next
     })
+  }
+  function chooseAbout(next){
+    setAbout(next)
+    setField('lead_id','')
+    setField('customer_id','')
+  }
+  function setInteractionLink(key,value){
+    setField(key,value)
+    if(key==='lead_id'){
+      const lead=find(data,'leads',value)
+      setField('customer_id',lead?.customer_id?String(lead.customer_id):'')
+    }
   }
   function editPhotos(nextPaths){
     setPhotoEdit(current=>({paths:nextPaths,base:current?.base||savedPhotos}))
@@ -201,6 +221,17 @@ export function RecordDialog({section,record:initialRecord,staff,data,close,chan
         }
       }
       if(section==='leads'&&!record?.id)body.photos=[]
+      if(section==='interactions'){
+        if(about==='lead'){
+          const lead=find(data,'leads',form.lead_id)
+          body.lead_id=form.lead_id||null
+          body.customer_id=lead?.customer_id||null
+        }else{
+          body.customer_id=form.customer_id||null
+          body.lead_id=null
+        }
+        if(!body.lead_id&&!body.customer_id)throw new Error('Choose a lead or customer.')
+      }
       if(record?.id&&!Object.keys(body).length){close();return}
       if(publishDraft){
         if(!paths.length){setError('Select at least one submitted photo.');return}
@@ -259,13 +290,17 @@ export function RecordDialog({section,record:initialRecord,staff,data,close,chan
     if(!field||!Object.hasOwn(form,key))return null
     const locked=fieldLocked(key)
     const limits = key==='year' ? {min:1900,max:new Date().getFullYear()+1} : key==='mileage' ? {min:0,max:3000000} : field.type==='money' ? {min:(['payments','instalments','expenses','deals'].includes(section) || publishDraft&&key==='price') ? .01 : 0,max:999999999.99} : {}
-    const required=field.required || (routingRequired&&['assigned_to','follow_up'].includes(key))
+    const required=field.required || (routingRequired&&['assigned_to','follow_up'].includes(key)) || (section==='interactions'&&((about==='lead'&&key==='lead_id')||(about==='customer'&&key==='customer_id')))
     const linkedVehicle=vehicleForLink(data,field.table,form[key])
     const values=field.table?(data[field.table]||[]).filter(item=>key!=='assigned_to'||section!=='leads'||item.role==='sales'&&item.active!==false&&item.active!==0).map(item=>[item.id,relatedLabel(data,field.table,item)]):field.options?.filter(item=>!sellerLead || key!=='status' || item===record.status || !['approved','declined'].includes(item)).map(item=>[item,title(item)])
     if(values&&form[key]&&!values.some(([id])=>String(id)===String(form[key])))values.push([form[key],title(form[key])])
+    const onSelect=section==='interactions'&&(key==='lead_id'||key==='customer_id')
+      ? event=>setInteractionLink(key,event.target.value)
+      : event=>setField(key,event.target.value)
+    const linkLabel=section==='interactions'&&(key==='lead_id'||key==='customer_id')?(about==='lead'?'Lead / enquiry':'Customer'):fieldLabel(key)
     return <div key={key} className={['textarea','photos'].includes(field.type)?'wide':''}>
       <div className="record-field-label">
-        <label htmlFor={'field-'+key}>{fieldLabel(key)}</label>
+        <label htmlFor={'field-'+key}>{linkLabel}</label>
         <span className="optional" aria-hidden="true">{required?'Required':'Optional'}</span>
       </div>
       {field.type==='textarea'
@@ -277,7 +312,7 @@ export function RecordDialog({section,record:initialRecord,staff,data,close,chan
             <p className="field-hint">Upload JPEG, PNG or WebP files only. Image links are not accepted.</p>
           </>}
         </>:values
-          ? <select id={'field-'+key} name={key} required={required&&!locked} disabled={locked} value={form[key]} onChange={event=>setField(key,event.target.value)}><option value="">Select {fieldLabel(key).toLowerCase()}</option>{values.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>
+          ? <select id={'field-'+key} name={key} required={required&&!locked} disabled={locked} value={form[key]} onChange={onSelect}><option value="">Select {linkLabel.toLowerCase()}</option>{values.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>
           : <StableField id={'field-'+key} name={key} required={required&&!locked} disabled={locked} readOnly={locked} value={form[key]} onChange={value=>setField(key,value)} type={field.type==='money'?'number':field.type} {...limits} maxLength={key==='vin'?24:field.type==='email'?254:undefined} step={field.type==='money'?'.01':undefined}/>}
       {linkedVehicle&&<StaffVehicle vehicle={linkedVehicle}/>}
     </div>
@@ -287,6 +322,7 @@ export function RecordDialog({section,record:initialRecord,staff,data,close,chan
   const customerKeys=groupedLead?leadCustomerFields.filter(key=>fieldKeys.includes(key)):[]
   const staffKeys=groupedLead?leadStaffFields.filter(key=>fieldKeys.includes(key)):[]
   const otherKeys=groupedLead?fieldKeys.filter(key=>!leadCustomerFields.includes(key)&&!leadStaffFields.includes(key)):fieldKeys
+  const interactionKeys=section==='interactions'?fieldKeys.filter(key=>!['customer_id','lead_id'].includes(key)):null
 
   return <dialog className="record-dialog" ref={dialog} aria-label={info.noun} onCancel={event=>{event.preventDefault();close()}}><div className="dialog-inner">
     <button className="icon-button close-dialog" aria-label="Close record" onClick={close}><X/></button>
@@ -311,7 +347,21 @@ export function RecordDialog({section,record:initialRecord,staff,data,close,chan
           {staffKeys.map(renderField)}
         </FieldGroup>
         {otherKeys.length>0&&<div className="record-fields">{otherKeys.map(renderField)}</div>}
-      </>:
+      </>:section==='interactions'?
+      <div className="record-fields">
+        {!aboutLocked&&<div>
+          <div className="record-field-label">
+            <label htmlFor="field-about">Related to</label>
+            <span className="optional" aria-hidden="true">Required</span>
+          </div>
+          <select id="field-about" value={about} disabled={readonly} onChange={event=>chooseAbout(event.target.value)}>
+            <option value="lead">Lead / enquiry</option>
+            <option value="customer">Customer</option>
+          </select>
+        </div>}
+        {about==='lead'?renderField('lead_id'):renderField('customer_id')}
+        {interactionKeys.map(renderField)}
+      </div>:
       <div className="record-fields">{fieldKeys.map(renderField)}</div>}
       {section==='leads'&&<Photos paths={paths} links={record?.photoLinks} originals={record?.photos}/>}
       {section==='interactions'&&record?.created_at&&<p className="field-hint">Recorded {formatDateTime(record.created_at)}</p>}
@@ -323,6 +373,7 @@ export function RecordDialog({section,record:initialRecord,staff,data,close,chan
       {section==='orders'&&<Document wordEnabled={wordEnabled} type="purchase-order" id={record.id}>Purchase order</Document>}
       {section==='payments'&&<Document wordEnabled={wordEnabled} type="receipt" id={record.id}>Payment receipt</Document>}
       {section==='deals'&&<DealInfo wordEnabled={wordEnabled} record={record} summary={summary} staff={staff} open={open}/>}
+      {buyerLead&&record.customer_id&&find(data,'customers',record.customer_id)&&<p className="field-hint">Linked customer: {relatedLabel(data,'customers',find(data,'customers',record.customer_id))} · <button type="button" className="text-button" onClick={()=>open('customers',find(data,'customers',record.customer_id))}>Open</button></p>}
       {buyerLead&&record.assigned_to&&record.follow_up&&!record.customer_id&&<button className="button outline" disabled={busy} onClick={convert}>Create linked customer</button>}
       {['leads','customers'].includes(section)&&staff.role!=='accountant'&&<div className="record-actions">
         <button className="button outline" onClick={()=>open('interactions',{[section==='leads'?'lead_id':'customer_id']:record.id})}>Log interaction</button>
