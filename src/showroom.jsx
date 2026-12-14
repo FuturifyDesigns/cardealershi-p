@@ -8,15 +8,16 @@ export const showroomLink = hrefFor('/showroom')
 export const listingLink = hrefFor('/contact')+'#list-your-car'
 
 const services = [
-  {title:'Explore the showroom',image:'/editorial/showroom-floor.jpg',description:'Browse current listings, compare vehicle details and enquire about a car that interests you.',href:showroomLink,action:'See available vehicles'},
+  {title:'Explore the showroom',image:'/santa/yard-showroom.jpg',description:'Browse current listings and compare prices and vehicle details.',href:showroomLink,action:'See available vehicles'},
   {title:'Plan a viewing',image:'/santa/contact-team.jpg',description:'Ask the Santa Motors team about a listing or arrange a time to see a vehicle in person.',href:hrefFor('/contact'),action:'Contact Santa Motors'},
   {title:'Sell your vehicle',image:'/santa/valuation.jpg',description:'Send your vehicle details and photos for a valuation or to discuss selling on consignment.',href:listingLink,action:'Submit a vehicle'},
 ]
 
 const aboutPoints = [
-  {title:'Wide selection',copy:'Quality vehicles for sale, with stock that is ready to view.'},
-  {title:'Open 7 days a week',copy:'Convenient hours so you can visit when it works for you.'},
-  {title:'Easy Gaborone access',copy:'Find us on Mogoditshane Road in Gaborone.'},
+  {title:'Browse available stock',copy:'Check the showroom for current prices, photos and specifications. To sell a car, submit it for valuation or consignment.'},
+  {title:'Inspect and test drive',copy:'Arrange a viewing and ask about condition, available service records and vehicle paperwork.'},
+  {title:'Review a written quote',copy:'Ask for the full price, deposit, balance, fees and payment terms in writing.'},
+  {title:'Complete the handover',copy:'Review the sale documents and keep your payment receipts. Contact the team if you have questions after collection.'},
 ]
 
 function FacebookIcon() {
@@ -79,9 +80,8 @@ export function Hero({brand}){
 
 export function HomeIntro({brand}){
   return <section className="shell santa-services" aria-labelledby="santa-services-heading">
-    <p className="overline" data-service-reveal>SANTA MOTORS Bw</p>
-    <h2 id="santa-services-heading">Discover your next vehicle</h2>
-    <p className="santa-home-lead">{brand.name} is a leading car dealer in Gaborone, Botswana, dedicated to helping you find your next vehicle. Visit us on Mogoditshane Road for quality cars and hassle-free buying.</p>
+    <h2 id="santa-services-heading">What we do</h2>
+    <p className="santa-home-lead">Buy, view or sell a vehicle with {brand.name} in Gaborone.</p>
     <div className="santa-service-grid">{services.map(service=><article className="santa-service-card" key={service.title}>
       <img src={asset(service.image)} alt="" loading="eager" decoding="async" data-service-reveal/>
       <div>
@@ -106,23 +106,26 @@ export function About({brand}){
     <section className="shell editorial santa-about" aria-label={'About ' + brand.name}>
       <div>
         <p className="overline" data-enter>Automotive dealership · Gaborone</p>
-        <h2 data-enter>Helping you find your next vehicle.</h2>
-        <p data-enter>SANTA MOTORS Bw is a leading car dealer in Gaborone, Botswana, dedicated to helping you find your next vehicle. Located conveniently on Mogoditshane Road, we offer a selection of quality vehicles for sale. Whether you are searching for used cars in Botswana or exploring options for car sales in Gaborone, our team is here to assist you.</p>
-        <p data-enter>We specialise in the best of UK, Japanese and Singapore cars, and we are open 7 days a week so you can visit when it suits you.</p>
+        <h2 data-enter>Meet Santa Motors</h2>
+        <p data-enter>{brand.name} is a Gaborone dealership that helps customers find and view vehicles, ask about payment options, and submit cars for valuation or consignment.</p>
+        <p data-enter>Our focus is imported vehicles from the UK, Japan and Singapore. Each published listing shows the condition and details of the vehicle on offer.</p>
         <div className="santa-about-actions">
           <a href={showroomLink} className="button outline">Open the showroom <ArrowUpRight size={17}/></a>
           <SocialLinks brand={brand}/>
         </div>
       </div>
-      <img src={asset('/editorial/about-workshop.jpg')} alt="Vehicles prepared for viewing at SANTA MOTORS" loading="eager" decoding="async" fetchPriority="high"/>
+      <img src={asset('/santa/yard-handover.jpg')} alt="Illustration of a dealership adviser checking a vehicle" loading="eager" decoding="async"/>
     </section>
-    <section className="shell santa-about-points" aria-label="Why visit SANTA MOTORS">
-      {aboutPoints.map(point=><article key={point.title}><h3>{point.title}</h3><p>{point.copy}</p></article>)}
+    <section className="shell santa-buying" aria-labelledby="buying-heading">
+      <h2 id="buying-heading">How buying works</h2>
+      <ol className="santa-about-points">
+        {aboutPoints.map(point=><li key={point.title}><h3>{point.title}</h3><p>{point.copy}</p></li>)}
+      </ol>
     </section>
     <section className="shell santa-about-cta">
       <div>
         <h2>Experience hassle-free car buying in Gaborone</h2>
-        <p>Connect with us on WhatsApp or call {brand.phone} to learn more about our current inventory and special offers.</p>
+        <p>Ask about a listing, arrange a viewing or enquire about selling your vehicle.</p>
       </div>
       <div className="santa-about-actions">
         {brand.whatsapp && <a className="button accent" href={brand.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp us <ArrowUpRight size={17}/></a>}
@@ -133,16 +136,16 @@ export function About({brand}){
 }
 
 export function ContactPage({brand,form,listingForm}){
-  const location = brand.location || 'Mogoditshane Road, Gaborone, Botswana'
+  const location = brand.map_location || brand.location
   return <>
     <PageHero heading="Contact us" section="contact"/>
     <section className="shell santa-contact" aria-label="Contact details">
       <div className="santa-contact-info">
         <h2>Visit Santa Motors</h2>
-        <p className="contact-lead">Mogoditshane, Gaborone. Open 7 days a week for viewings, sales and consignment enquiries.</p>
+        <p className="contact-lead">Contact the team for viewings, sales and consignment enquiries.</p>
         <ContactDetails brand={brand} detailed/>
         <ul className="contact-meta">
-          <li><Clock3 size={19}/><div><strong>Showroom hours</strong><span>Open 7 days a week</span></div></li>
+          <li><Clock3 size={19}/><div><strong>Showroom hours</strong><span>{brand.hours || 'Open seven days a week. Contact us to confirm today’s hours.'}</span></div></li>
         </ul>
         <SocialLinks brand={brand} label="SANTA MOTORS on social media"/>
         <div className="santa-map-wrap">

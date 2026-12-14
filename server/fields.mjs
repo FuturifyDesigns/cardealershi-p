@@ -54,14 +54,14 @@ export const photos = value => {
   assert(Array.isArray(value) && value.length <= 8, 'Upload up to eight image files')
   assert(value.every(item => typeof item === 'string' && !/^https?:\/\//i.test(item) && !item.includes('://')),
     'Upload image files only. Image links are not allowed')
-  assert(value.every(item => /^\/(?:cars\/[a-z-]+\.jpg|api\/media\/[a-f0-9]{64}\.(jpg|webp|png))$/.test(item)),
+  assert(value.every(item => /^\/(?:(?:cars|santa)\/[a-z-]+\.jpg|api\/media\/[a-f0-9]{64}\.(jpg|webp|png))$/.test(item)),
     'Upload image files only. Image links are not allowed')
   return JSON.stringify(value)
 }
 const t = string
 export const fields = {
   vehicles: {vin:value => t(24,true)(value).toUpperCase(), make:t(70,true), model:t(70,true), trim:t(80),
-    year:integer(1900,new Date().getFullYear()+1), mileage:integer(0,3000000), transmission:t(35), fuel:t(35), colour:t(40),
+    year:integer(1900,new Date().getFullYear()+1), mileage:integer(0,3000000), transmission:t(35), fuel:t(35), colour:t(40), body_type:t(40), drivetrain:t(35), service_history:t(3000),
     condition:choice('new','used'), status:choice('available','reserved','sold','incoming','hidden'),
     price:cash(), purchase_price:cash(), supplier_id:ref('suppliers'), description:t(4000), financing:t(2000), photos},
   suppliers: {name:t(140,true),type:choice('Supplier','Auction','Private seller','Trade-in'),email,phone:t(36),notes:t(2000)},
@@ -99,7 +99,7 @@ export const permissions = {
   orders: ['owner manager accountant','owner manager'],
 }
 export const catalog = id => all(
-  "SELECT id,make,model,year,mileage,transmission,fuel,colour,trim,condition,status,price,description,financing,photos FROM vehicles WHERE status IN ('available','reserved')"+
+  "SELECT id,make,model,year,mileage,transmission,fuel,colour,body_type,drivetrain,service_history,trim,condition,status,price,description,financing,photos FROM vehicles WHERE status IN ('available','reserved')"+
   (id ? ' AND id=?' : ' ORDER BY id DESC'), ...(id ? [id] : [])
 ).map(row => ({...row,photos:JSON.parse(row.photos)}))
 
@@ -114,8 +114,9 @@ export function visible(table, staff, id = null) {
   const args = []
   if (id !== null) { conditions.push('id=?'); args.push(id) }
   if (staff.role === 'sales' && scope) { conditions.push(scope); args.push(staff.id) }
+  if (table === 'leads' && staff.role === 'sales') conditions.push("kind NOT IN ('valuation','consignment')")
   const selection = table === 'vehicles' && staff.role === 'sales'
-    ? 'id,vin,make,model,year,mileage,transmission,fuel,colour,trim,condition,status,price,description,financing,photos,created_at'
+    ? 'id,make,model,year,trim,status,price,photos'
     : '*'
   return all('SELECT '+selection+' FROM '+table+(conditions.length ? ' WHERE '+conditions.join(' AND ') : '')+' ORDER BY id DESC', ...args)
 }

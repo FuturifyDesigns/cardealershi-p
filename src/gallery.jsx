@@ -2,11 +2,11 @@ import React,{useEffect,useRef,useState} from 'react'
 import {asset} from './api'
 
 export const heroImages={
-  home:['/santa/hero.jpg','/santa/hero-alt.jpg'],
-  showroom:['/editorial/showroom-floor.jpg','/editorial/showroom-collection.jpg'],
-  about:['/editorial/about-workshop.jpg','/editorial/about-detail.jpg'],
+  home:['/santa/yard-home.jpg','/santa/yard-home-alt.jpg'],
+  showroom:['/santa/yard-showroom.jpg','/santa/yard-showroom-alt.jpg'],
+  about:['/santa/yard-handover.jpg','/santa/yard-about-alt.jpg'],
   contact:['/santa/contact.jpg','/santa/contact-team.jpg'],
-  staff:['/editorial/staff-garage.jpg','/editorial/staff-drive.jpg'],
+  staff:['/santa/yard-staff.jpg','/santa/yard-staff-alt.jpg'],
 }
 
 const warmed=new Set()

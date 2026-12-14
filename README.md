@@ -1,6 +1,6 @@
-# Motorhouse dealership management system
+# Santa Motors dealership management system
 
-Motorhouse is temporary branding. The public showroom and staff portal run on **GitHub Pages + Supabase** (Auth, Postgres, Storage, Realtime, Edge Functions). The optional local Node.js/SQLite server remains for offline demos only.
+The public showroom and staff portal run on **GitHub Pages + Supabase** (Auth, Postgres, Storage, Realtime, Edge Functions). The optional local Node.js/SQLite server remains for offline demos only.
 
 ## Local demo
 
@@ -21,7 +21,7 @@ Open [the showroom](http://127.0.0.1:4173/) or the staff portal at [http://127.0
 
 There is no separate Sell Your Car page. Public visitors submit a car from Showroom → Submit a vehicle. Owner or Manager opens Showroom submissions, reviews the private photos, enters listing details, and chooses Approve & publish. The vehicle appears in the public showroom immediately over the live catalogue feed. Owner or Manager also have full showroom CRUD under Staff → Showroom (add, edit, hide/status changes, and delete when the vehicle is not reserved or sold). Photos must be uploaded as image files; image URLs/links are rejected. Live updates use server-sent events, with a slow fallback poll only if the live connection drops, to stay within free-plan bandwidth limits.
 
-In Staff accounts, Managers create Accountant and Salesperson accounts, assign either role, and disable access. Owner and Manager credentials are provisioned by the deployment operator. New users can change their temporary passwords under Settings.
+In Staff accounts, Managers create Accountant and Salesperson accounts, assign either role, and disable access. Owner and Manager credentials are provisioned by the deployment operator. Hosted staff replace their temporary password at first sign-in.
 
 ## Dealership workflow
 
@@ -30,25 +30,18 @@ In Staff accounts, Managers create Accountant and Salesperson accounts, assign e
 3. Assign website requests to a salesperson. Open a lead to create or link a customer, schedule a follow-up and log contacts. Valuation and consignment photos stay within the staff portal. Visitors submit a car using Submit a vehicle on the public Showroom page. The Owner or Manager opens Showroom submissions, reviews the private submission, enters the listing details, and chooses Approve & publish. The approved vehicle appears in the public showroom automatically. They can also add vehicles directly from Staff → Showroom. Declining a request leaves it private.
 4. Create a quote, record negotiation terms and reserve or finalise the deal. A confirmed reservation changes public availability immediately. A final sale removes the vehicle from public stock.
 5. Record deposits and subsequent payments against the deal. Instalment schedule amounts represent the agreed total and payments are applied oldest-first. A deposit therefore reduces the earliest scheduled amount. To show the customer's deposit separately on a schedule, enter a first instalment in the amount of the deposit.
-6. Download branded quotations, contracts, receipts, customer statements or purchase orders from their corresponding records. Review the agreed terms before printing a sales contract. Reports support date, vehicle, salesperson and supplier filters and Excel/PDF exports.
+6. Download branded quotations, contracts, receipts, customer statements or purchase orders from their corresponding records. Review the agreed terms before printing a sales contract. Reports support date, vehicle, salesperson and supplier filters and Excel, PDF and Word exports.
 
 ## Live hosting (GitHub Pages + Supabase)
 
 Production target: https://futurifydesigns.github.io/cardealershi-p/
 
-1. Create a Supabase project and apply the dealership schema (tables, RLS, storage bucket `vehicle-photos`, RPCs, Edge Functions `public-request` and `create-staff`).
+1. Create a Supabase project and apply the dealership schema (tables, RLS, storage bucket `vehicle-photos`, RPCs, Edge Functions `public-request`, `staff-office` and the compatibility `create-staff` endpoint).
 2. Set GitHub repository variable `VITE_SUPABASE_URL` and secret `VITE_SUPABASE_ANON_KEY`.
 3. In Supabase Auth, allow the Pages origin as Site URL / redirect URL.
 4. Push to `main` — the Pages workflow builds with those env vars and deploys the live showroom; staff use `/admin` directly (not shown on the public site).
 
-Demo staff accounts (rotate before real client handover):
-
-| Role | Address | Password |
-| --- | --- | --- |
-| Owner | owner@motorhouse.demo | Motorhouse!Demo-Owner27 |
-| Manager | manager@motorhouse.demo | Motorhouse!Demo-Manager27 |
-| Accountant | accountant@motorhouse.demo | Motorhouse!Demo-Accounts27 |
-| Sales | sales@motorhouse.demo | Motorhouse!Demo-Sales27 |
+Use the individual staff accounts supplied privately. See [the staff walkthrough](STAFF-WALKTHROUGH.md).
 
 Local Vite: copy `.env.example` to `.env.local` with the same `VITE_SUPABASE_*` values. The Node/SQLite path (`npm run demo`) is optional for offline demos only.
 
@@ -56,7 +49,7 @@ Local Vite: copy `.env.example` to `.env.local` with the same `VITE_SUPABASE_*` 
 
 Run npm run build, npm test and npm audit. The automated suite uses an isolated demo database and Chrome, with desktop and narrow mobile viewports. Set PLAYWRIGHT_CHANNEL if using another locally installed Chromium channel.
 
-Sample photography from [Unsplash](https://unsplash.com/license). Showroom hero by [Russell Moore](https://unsplash.com/photos/white-suv-parked-on-a-dirt-road-with-mountains-behind-1Bq2ea1WOcM). The demo uses illustrative listings and prices.
+The public showroom displays the dealership's published stock. The automated suite seeds representative vehicles in its isolated local database. Generated editorial images illustrate the dealership experience.
 
 ### Photo credits
 

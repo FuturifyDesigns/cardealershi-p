@@ -2,6 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { cors, json, requireStaff, today, httpError } from "./auth.ts";
 import { saveRecord, dealSummary, visible } from "./business.ts";
 import { exportDocument } from "./pdf.ts";
+import { linkCustomer, manageTeam, passwordChange, remindStaff, reviewSubmission, staffVehicles } from "./office-flows.ts";
 
 const money = (value: number) =>
   "BWP " + (value / 100).toLocaleString("en-BW", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -28,6 +29,13 @@ Deno.serve(async (req) => {
   try {
     const url = new URL(req.url);
     const path = url.pathname.replace(/.*\/staff-office/, "") || "/";
+    if (req.method === "GET" && path === "/staff-vehicles") return await staffVehicles(req);
+    if (req.method === "GET" && path === "/reminders") return await remindStaff(req);
+    if (req.method === "POST" && path === "/change-password") return await passwordChange(req);
+    if (req.method === "POST" && path === "/link-customer") return await linkCustomer(req);
+    if (req.method === "POST" && path === "/review-seller") return await reviewSubmission(req);
+    if (req.method === "POST" && path === "/create-staff") return await manageTeam(req,"create");
+    if (req.method === "POST" && path === "/update-staff") return await manageTeam(req,"update");
     if (path === "/export-formats" && req.method === "GET") {
       await requireStaff(req);
       return json({ formats: ["pdf", "docx"] });

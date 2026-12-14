@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS suppliers (
 CREATE TABLE IF NOT EXISTS vehicles (
  id INTEGER PRIMARY KEY, vin TEXT NOT NULL UNIQUE COLLATE NOCASE, make TEXT NOT NULL, model TEXT NOT NULL,
  year INTEGER NOT NULL, mileage INTEGER NOT NULL, transmission TEXT, fuel TEXT, colour TEXT,
+ body_type TEXT, drivetrain TEXT, service_history TEXT,
  trim TEXT, condition TEXT NOT NULL CHECK(condition IN ('new','used')),
  status TEXT NOT NULL CHECK(status IN ('available','reserved','sold','incoming','hidden')),
  price INTEGER NOT NULL CHECK(price>=0), purchase_price INTEGER NOT NULL CHECK(purchase_price>=0),

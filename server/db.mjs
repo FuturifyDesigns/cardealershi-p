@@ -2,7 +2,7 @@ import { DatabaseSync, backup } from 'node:sqlite'
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, copyFileSync, readdirSync, rmSync } from 'node:fs'
 import { resolve, join } from 'node:path'
-import { sampleVehicles, publicSettings } from '../src/sample.js'
+import { publicSettings } from '../src/sample.js'
 
 export const demo = process.env.DEMO_MODE === '1'
 const demoSecret = process.env.DEMO_ACCESS_SECRET
@@ -17,6 +17,10 @@ db.exec(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'))
 export const all = (sql, ...args) => db.prepare(sql).all(...args)
 export const one = (sql, ...args) => db.prepare(sql).get(...args)
 export const run = (sql, ...args) => db.prepare(sql).run(...args)
+const vehicleColumns = new Set(all('PRAGMA table_info(vehicles)').map(column=>column.name))
+for(const field of ['body_type','drivetrain','service_history']){
+  if(!vehicleColumns.has(field))db.exec('ALTER TABLE vehicles ADD COLUMN '+field+' TEXT')
+}
 export const digest = value => createHash('sha256').update(value).digest('hex')
 export const random = () => randomBytes(32).toString('hex')
 
@@ -72,22 +76,18 @@ if (demo && !one("SELECT value FROM settings WHERE key='demo_seeded'")) {
       ['accountant','Demo Accountant','Motorhouse!Demo-Accounts27'],
       ['sales','Demo Salesperson','Motorhouse!Demo-Sales27'],
     ]) insert('staff', { role, name, email: role+'@motorhouse.demo', password: hashPassword(demoSecret ? digest(demoSecret+':'+role).slice(0,24) : password) })
-    const supplier = insert('suppliers', {name:'Demo Vehicle Auction',type:'Auction',email:'',phone:'',notes:'Sample supplier'})
+    const sampleVehicles = process.env.NODE_ENV==='test' ? JSON.parse(readFileSync(new URL('../tests/fixture-vehicles.json',import.meta.url),'utf8')) : []
+    const supplier = sampleVehicles.length ? insert('suppliers', {name:'Test Vehicle Auction',type:'Auction',notes:'Test fixture only'}) : null
     for (const { id, price, photos, ...vehicle } of sampleVehicles) {
       insert('vehicles', {...vehicle, price: price*100, purchase_price: Math.round(price*.82)*100,
-        photos: JSON.stringify(photos), vin: 'DEMOMOTORHOUSE'+String(id).padStart(3,'0'), supplier_id: supplier})
+        photos: JSON.stringify(photos), vin: 'QASANTAMOTORS'+String(id).padStart(3,'0'), supplier_id: supplier})
     }
     run("INSERT INTO settings VALUES ('demo_seeded','1')")
   })
 }
 
-if (demo) {
-  transaction(() => {
-    for (const {id,photos} of sampleVehicles) {
-      const vin = 'DEMOMOTORHOUSE'+String(id).padStart(3,'0')
-      run('UPDATE vehicles SET photos=? WHERE vin=? AND photos=?',JSON.stringify(photos),vin,JSON.stringify(photos.slice(0,1)))
-    }
-  })
+if (demo && process.env.NODE_ENV!=='test') {
+  run("UPDATE vehicles SET status='hidden' WHERE upper(vin) IN ('DEMOMOTORHOUSE001','DEMOMOTORHOUSE002','DEMOMOTORHOUSE003') AND status='available'")
 }
 
 if (!demo && !one('SELECT id FROM staff LIMIT 1')) {

@@ -22,8 +22,10 @@
 .santa-home-lead{max-width:62ch;color:#c5ccd6;margin:0 0 28px;line-height:1.55}
 .santa-about p{max-width:52ch}
 .santa-about-actions{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:22px}
-.santa-about-points{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding-bottom:28px}
-.santa-about-points article{background:#171c24;border:1px solid var(--santa-line);border-radius:6px;padding:22px 20px}
+.santa-buying{padding-block:28px}
+.santa-about-points{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:0;list-style:none;counter-reset:buying-step}
+.santa-about-points li{background:#171c24;border:1px solid var(--santa-line);border-radius:8px;padding:22px 20px;counter-increment:buying-step}
+.santa-about-points li::before{content:counter(buying-step);display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#eaeef4;color:#182331;font-weight:700;margin-bottom:12px}
 .santa-about-points h3{margin:0 0 8px;font-size:18px}
 .santa-about-points p{margin:0;color:#c5ccd6;font-size:14px;line-height:1.5}
 .santa-about-cta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:18px;align-items:end;padding-block:12px 64px}
@@ -38,11 +40,34 @@
 .footer-brand .social-links{margin-top:14px}
 .santa-listing p{color:#b7c0cc;margin:0}
 .santa-service-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
-.santa-service-card{display:grid;grid-template-rows:auto 1fr;background:var(--santa-surface);border:1px solid var(--santa-line);overflow:hidden;border-radius:5px}
+.motor-public .santa-service-card{display:grid;grid-template-rows:auto 1fr;background:#f3f5f8;color:#15202c;border:1px solid #bec7d3;overflow:hidden;border-radius:9px}
 .santa-service-card img{display:block;width:100%;aspect-ratio:1.56;object-fit:cover}
 .santa-service-card>div{display:grid;grid-template-rows:auto 1fr auto;justify-items:start;gap:10px;padding:18px 19px 20px}
-.santa-service-card h3{font-size:clamp(20px,2.2vw,29px);margin:0}
-.santa-service-card p{margin:0;color:#c9d0d9;font-size:14px}
+.motor-public .santa-service-card h3{font-size:clamp(20px,2.2vw,29px);margin:0;color:#101b28}
+.motor-public .santa-service-card p{margin:0;color:#26384a;font-size:15px;line-height:1.5}
+.motor-public .santa-service-card .text-button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 12px;margin-top:6px;border-radius:6px;background:#1b2938;color:#fff}
+.motor-public .santa-service-card .text-button:hover{background:#33475e;color:#fff}
+.detail-media{min-width:0}
+.detail-media .detail-photo img{display:block;width:100%;height:100%;object-fit:contain}
+.detail-thumbnails{display:flex;gap:8px;overflow-x:auto;padding:10px 2px}
+.detail-thumbnails button{padding:2px;flex:none;border:2px solid transparent;border-radius:6px;overflow:hidden;cursor:pointer;background:#202833}
+.detail-thumbnails button[aria-pressed=true]{border-color:#f7f8fa}
+.detail-thumbnails img{display:block;object-fit:cover}
+.detail-content h2{font-size:20px;line-height:1.25;margin:18px 0 10px}
+.detail-specs{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:9px;margin:0}
+.detail-specs div{background:#eef1f5;border-radius:6px;padding:10px 12px;color:#182331}
+.detail-specs dt{font-size:12px;color:#3d5066}
+.detail-specs dd{margin:4px 0 0;font-weight:700}
+.detail-content .detail-whatsapp{margin-top:10px}
+.guided-empty{padding:clamp(18px,4vw,34px)}
+.guided-empty h2{margin:0 0 8px}
+.guided-empty p{margin:0 0 18px;color:#475569}
+.reminder-panel time[data-overdue=true]{font-weight:700;color:#9b2336}
+@media(max-width:640px){
+  .staff-main .table-scroll{overflow-x:auto}
+  .staff-main .table-scroll th,.staff-main .table-scroll td{white-space:normal;min-width:82px}
+  .staff-main .table-scroll td:last-child button{min-height:40px}
+}
 .santa-contact{display:grid;grid-template-columns:1fr 1.05fr;gap:22px;margin-top:34px}
 .santa-contact-info,.santa-contact-form,.santa-listing-intro{background:#171c24;border:1px solid var(--santa-line);border-radius:6px}
 .santa-contact-info,.santa-contact-form{padding:clamp(20px,3vw,36px)}

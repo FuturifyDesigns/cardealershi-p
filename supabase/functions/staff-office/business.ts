@@ -37,6 +37,7 @@ async function visible(admin: SupabaseClient, table: string, staff: Staff, id?: 
       customers: "assigned_to", leads: "assigned_to", deals: "salesperson_id", interactions: "staff_id",
     };
     if (scope[table]) query = query.eq(scope[table], staff.id);
+    if (table === "leads") query = query.not("kind", "in", "(valuation,consignment)");
     if (table === "instalments" || table === "payments") {
       const { data: deals } = await admin.from("deals").select("id").eq("salesperson_id", staff.id);
       const ids = (deals || []).map((d) => d.id);
@@ -93,6 +94,13 @@ export async function saveRecord(admin: SupabaseClient, staff: Staff, table: str
       assert((await visible(admin, "customers", staff, Number(next.customer_id))).length, "Customer not found", 404);
     }
   }
+  if (table === "leads" && !isSellerRequest(String(next.kind)) && !["closed","declined"].includes(String(next.status))) {
+    const assignee = changes.assigned_to ?? next.assigned_to;
+    const { data: salesperson } = assignee ? await admin.from("staff").select("id").eq("id", assignee)
+      .eq("active", true).eq("role", "sales").maybeSingle() : { data: null };
+    assert(salesperson, "Assign an active salesperson");
+    assert(next.follow_up, "Enter a follow-up date");
+  }
   if (table === "interactions") {
     assert(next.customer_id || next.lead_id, "Choose a lead or customer");
     changes.staff_id = staff.id;
@@ -111,6 +119,7 @@ export async function saveRecord(admin: SupabaseClient, staff: Staff, table: str
   }
   if (table === "payments" || table === "instalments") {
     const { data: deal } = await admin.from("deals").select("*").eq("id", next.deal_id).single();
+    assert(deal, "Deal not found", 404);
     assert(deal.stage === "reserved" || deal.stage === "sold", "Reserve or finalise the deal first");
     if (table === "payments") {
       const summary = await dealSummary(admin, deal.id);

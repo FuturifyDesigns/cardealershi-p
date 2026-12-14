@@ -17,7 +17,7 @@ const asPhotos = value => {
 async function currentStaff() {
   const { data: { user }, error } = await supabase.auth.getUser()
   if (error || !user) fail('Sign in required', 401)
-  const { data, error: staffError } = await supabase.from('staff').select('id,email,name,role,active').eq('auth_user_id', user.id).eq('active', true).maybeSingle()
+  const { data, error: staffError } = await supabase.from('staff').select('id,email,name,role,active,must_change_password').eq('auth_user_id', user.id).eq('active', true).maybeSingle()
   if (staffError) fail(staffError.message, 500)
   if (!data) fail('Sign in required', 401)
   return { ...data, pollUpdates: true }
@@ -51,60 +51,28 @@ async function uploadFiles(files, folder) {
 
 async function catalogue() {
   const [{ data: vehicles, error }, brand] = await Promise.all([
-    supabase.from('vehicles').select('*').eq('status', 'available').order('id', { ascending: false }),
+    supabase.from('vehicles').select('id,make,model,year,mileage,trim,transmission,fuel,colour,condition,status,price,description,financing,photos,body_type,drivetrain,service_history').in('status', ['available','reserved']).order('id', { ascending: false }),
     brandSettings(),
   ])
   if (error) fail(error.message, 500)
   return {
     vehicles: (vehicles || []).map(row => ({ ...row, photos: asPhotos(row.photos) })),
     brand: withBrandDefaults(brand),
-    demo: true,
+    demo: false,
     pollUpdates: true,
   }
 }
 
 async function publicRequest(body) {
-  if (body instanceof FormData) {
-    if (body.get('website')) fail('Invalid request')
-    const files = body.getAll('files').filter(item => item instanceof File && item.size)
-    const kind = String(body.get('kind') || '')
-    const sell = ['valuation', 'consignment'].includes(kind)
-    const payload = {
-      kind,
-      name: String(body.get('name') || '').trim(),
-      email: String(body.get('email') || '').trim().toLowerCase() || null,
-      phone: String(body.get('phone') || '').trim() || null,
-      message: String(body.get('message') || '').trim() || null,
-      vehicle_id: body.get('vehicle_id') ? Number(body.get('vehicle_id')) : null,
-      requested_at: body.get('requested_at') || null,
-      car_details: String(body.get('car_details') || '').trim() || null,
-      status: 'new',
-      photos: [],
-    }
-    if (!payload.name) fail('Enter a valid value')
-    if (!payload.email && !payload.phone) fail('Provide an email address or telephone number')
-    if (sell) {
-      if (!payload.car_details || !files.length) fail('Enter vehicle details and upload at least one photo')
-      payload.vehicle_id = null
-      const response = await fetch(`${supabaseUrl}/functions/v1/public-request`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
-          apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
-        },
-        body,
-      })
-      const json = await response.json().catch(() => ({}))
-      if (!response.ok) fail(json.error || 'Unable to submit request', response.status)
-      return json
-    }
-    if (payload.kind === 'contact' && !payload.message) fail('Enter a message')
-    if (!sell && !payload.vehicle_id && payload.kind !== 'contact') fail('Vehicle is no longer listed', 409)
-    const { data, error } = await supabase.from('leads').insert(payload).select('id').single()
-    if (error) fail(error.message, 400)
-    return { id: data.id }
-  }
-  fail('Invalid request')
+  if (!(body instanceof FormData)) fail('Invalid request')
+  const response = await fetch(`${supabaseUrl}/functions/v1/public-request`, {
+    method: 'POST',
+    headers: { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY },
+    body,
+  })
+  const json = await response.json().catch(() => ({}))
+  if (!response.ok) fail(json.error || 'Unable to submit request', response.status)
+  return json
 }
 
 async function login(body) {
@@ -131,14 +99,28 @@ async function exportFormats() {
 }
 
 async function workspace() {
-  await currentStaff()
-  const tables = ['vehicles', 'leads', 'customers', 'interactions', 'deals', 'payments', 'instalments', 'suppliers', 'orders', 'expenses']
-  const result = Object.fromEntries(tables.map(table => [table, []]))
-  for (const table of tables) {
+  const staff = await currentStaff()
+  const tables = staff.role === 'sales'
+    ? ['leads','customers','interactions','deals','payments','instalments']
+    : staff.role === 'accountant'
+      ? ['customers','deals','payments','instalments','suppliers','orders','expenses']
+      : ['leads','customers','interactions','deals','payments','instalments','suppliers','orders','expenses']
+  const result = {}
+  await Promise.all(tables.map(async table => {
     const { data, error } = await supabase.from(table).select('*').order('id', { ascending: false })
-    if (error) continue
+    if (error) fail(error.message,500)
     result[table] = (data || []).map(row => row.photos != null ? { ...row, photos: asPhotos(row.photos) } : row)
-  }
+  }))
+  const vehicleResponse = await staffOffice('/staff-vehicles')
+  if (!vehicleResponse.ok) fail('Unable to load showroom records',vehicleResponse.status)
+  result.vehicles = await vehicleResponse.json()
+  await Promise.all((result.leads||[]).filter(lead=>lead.photos?.length).map(async lead=>{
+    lead.photoLinks = await Promise.all(lead.photos.map(async path=>{
+      if(!path.startsWith('seller-submissions/')) return path
+      const {data}=await supabase.storage.from('seller-submissions').createSignedUrl(path.slice('seller-submissions/'.length),900)
+      return data?.signedUrl || null
+    }))
+  }))
   const { data: team } = await supabase.from('staff').select('id,name,role,email,active').order('name')
   result.team = team || []
   ;[result.brand,result.documentFormats] = await Promise.all([brandSettings().then(withBrandDefaults),exportFormats()])
@@ -147,11 +129,9 @@ async function workspace() {
 }
 
 async function reminders() {
-  await currentStaff()
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Gaborone' }).format(new Date())
-  const { data, error } = await supabase.from('notifications').select('*').is('delivered_at', null).lte('reminder_date', today).order('reminder_date')
-  if (error) return []
-  return data || []
+  const response = await staffOffice('/reminders')
+  if(!response.ok) fail('Unable to load reminders',response.status)
+  return response.json()
 }
 
 async function staffOffice(path, options = {}) {
@@ -183,39 +163,29 @@ async function saveRecord(table, id, body) {
 }
 
 async function uploadStaffPhotos(body) {
-  await currentStaff()
+  const staff=await currentStaff()
   if (!(body instanceof FormData)) fail('Upload image files only')
   const files = body.getAll('files').filter(item => item instanceof File && item.size)
   if (!files.length) fail('Upload image files only')
   const folder = body.get('folder') === 'brand' ? 'brand' : 'showroom'
+  if (!(folder === 'brand' ? staff.role === 'owner' : ['owner','manager'].includes(staff.role))) fail('Your role cannot upload these photos',403)
   return { photos: await uploadFiles(files, folder) }
 }
 
 async function reviewSeller(id, body) {
-  await currentStaff()
-  const { data, error } = await supabase.rpc('review_seller_request', {
-    p_lead_id: Number(id),
-    p_decision: body.decision,
-    p_vehicle: body.decision === 'publish' ? body.vehicle : null,
+  const response = await staffOffice('/review-seller', {
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:Number(id),...body}),
   })
-  if (error) fail(error.message, 400)
-  return data
+  const result=await response.json().catch(()=>({}))
+  if(!response.ok) fail(result.error||'Unable to review this submission',response.status)
+  return result
 }
 
 async function convertLead(id) {
-  const staff = await currentStaff()
-  const { data: lead, error } = await supabase.from('leads').select('*').eq('id', id).single()
-  if (error || !lead) fail('Lead not found', 404)
-  if (lead.customer_id) return { id: lead.customer_id }
-  const { data: customer, error: customerError } = await supabase.from('customers').insert({
-    name: lead.name,
-    email: lead.email,
-    phone: lead.phone,
-    assigned_to: staff.id,
-  }).select('id').single()
-  if (customerError) fail(customerError.message, 400)
-  await supabase.from('leads').update({ customer_id: customer.id }).eq('id', id)
-  return { id: customer.id }
+  const response=await staffOffice('/link-customer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:Number(id)})})
+  const result=await response.json().catch(()=>({}))
+  if(!response.ok) fail(result.error||'Unable to link the customer',response.status)
+  return result
 }
 
 async function removeVehicle(id) {
@@ -271,6 +241,10 @@ async function updateBrand(body) {
     email: body.email || '',
     phone: body.phone || '',
     logo: body.logo || '',
+    whatsapp: body.whatsapp || '',
+    hours: body.hours || '',
+    map_location: body.map_location || '',
+    company_line: body.company_line || '',
   })
   const { error } = await supabase.from('settings').upsert({ key: 'brand', value })
   if (error) fail(error.message, 400)
@@ -278,47 +252,25 @@ async function updateBrand(body) {
 }
 
 async function changePassword(body) {
-  const staff = await currentStaff()
-  const { error: signInError } = await supabase.auth.signInWithPassword({
-    email: staff.email,
-    password: String(body.current || ''),
+  const response=await staffOffice('/change-password',{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),
   })
-  if (signInError) fail('Current password is incorrect', 403)
-  const next = String(body.password || '')
-  if (next.length < 12 || next.length > 200) fail('Use a password of 12 to 200 characters')
-  const { error } = await supabase.auth.updateUser({ password: next })
-  if (error) fail(error.message, 400)
+  const result=await response.json().catch(()=>({}))
+  if(!response.ok) fail(result.error||'Unable to change your password',response.status)
+  if(result.temporary) await supabase.auth.signOut({scope:'local'})
   return { ok: true }
 }
 
-async function createTeam(body) {
-  await currentStaff()
-  const { data: { session } } = await supabase.auth.getSession()
-  if (!session) fail('Sign in required', 401)
-  const response = await fetch(`${supabaseUrl}/functions/v1/create-staff`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${session.access_token}`,
-      apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(body),
+async function teamUpdate(route, body) {
+  const response = await staffOffice(route, {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body),
   })
-  const json = await response.json().catch(() => ({}))
-  if (!response.ok) fail(json.error || 'Unable to create staff account', response.status)
-  return json
+  const result = await response.json().catch(()=>({}))
+  if(!response.ok) fail(result.error || 'Unable to update the staff account', response.status)
+  return result
 }
-
-async function patchTeam(id, body) {
-  await currentStaff()
-  const { error } = await supabase.from('staff').update({
-    role: body.role,
-    active: body.active,
-    name: body.name,
-  }).eq('id', id)
-  if (error) fail(error.message, 400)
-  return { ok: true }
-}
+const createTeam = body => teamUpdate('/create-staff',body)
+const patchTeam = (id,body) => teamUpdate('/update-staff',{...body,id:Number(id)})
 
 async function auditLog() {
   await currentStaff()

@@ -8,6 +8,9 @@ import { Brand,Notice } from './main'
 import { isSellerRequest,modules,roles } from './staff-fields'
 import { DataTable,display,fieldLabel,RecordDialog } from './staff-record'
 import { Team,Reports,Audit,SettingsForm } from './staff-settings'
+import { EmptyModule,FirstPassword } from './staff-entry'
+
+const salesModules=new Set(['leads','customers','interactions','deals','payments','instalments'])
 
 const icons={vehicles:CarFront,leads:Users,customers:Users,interactions:ClipboardList,deals:FileText,payments:Wallet,instalments:CalendarClock,suppliers:Users,orders:ClipboardList,expenses:Wallet}
 class StaffErrorBoundary extends React.Component {
@@ -41,7 +44,7 @@ function StaffApp({brand}) {
     return onRouteChange(()=>{setSection(staffSection());setEditor(null);setDrawer(false);setSearch('');setError('')})
   },[])
   useEffect(()=>{
-    if(!staff)return
+    if(!staff || staff.must_change_password)return
     const sync=()=>refresh().catch(handle)
     let timer
     sync()
@@ -80,10 +83,11 @@ function StaffApp({brand}) {
     <label htmlFor="staff-password">Password</label><div className="password-control"><input id="staff-password" type={showPassword?'text':'password'} name="password" autoComplete="current-password" maxLength="200" required/><button type="button" aria-label={showPassword?'Hide password':'Show password'} aria-pressed={showPassword} onClick={()=>setShowPassword(!showPassword)}>{showPassword?'Hide':'Show'}</button></div>
     <Notice error>{error}</Notice><button className="button dark" disabled={pending}>{pending?'Signing in…':'Sign in'} <ArrowRight size={17}/></button></form></div>
   </main>
+  if(staff.must_change_password)return <FirstPassword brand={brand} done={()=>{setStaff(null);setData(null);setError('')}}/>
   if(!data)return <main className="waiting"><Notice error>{error}</Notice>{error?<button className="button dark" onClick={()=>refresh().catch(handle)}>Retry</button>:'Loading dealership workspace…'}</main>
   const tabs=[
     ['overview','Overview',LayoutDashboard],
-    ...Object.entries(modules).filter(([key])=>data[key]).map(([key,item])=>[key,item.label,icons[key]]),
+    ...Object.entries(modules).filter(([key])=>data[key]&&(staff.role!=='sales'||salesModules.has(key))).map(([key,item])=>[key,item.label,icons[key]]),
     ...(['owner','manager'].includes(staff.role)?[['seller-requests','Showroom submissions',CarFront]]:[]),
     ['reminders','Reminders',Bell],
     ...(['owner','manager','accountant'].includes(staff.role)?[['reports','Reports',Gauge]]:[]),
@@ -96,6 +100,7 @@ function StaffApp({brand}) {
   const info=modules[table]
   const rows=(data[table]||[]).filter(item=>sellerQueue ? isSellerRequest(item.kind) : table!=='leads' || !['owner','manager'].includes(staff.role) || !isSellerRequest(item.kind))
   const open=(section,record)=>setEditor({section,record})
+  const canAdd=!sellerQueue&&info?.write.includes(staff.role)
   async function changed(message='Changes saved'){await refresh();setEditor(null);setToast(message)}
   const workspaceBrand=data.brand||{name:'SANTA MOTORS',location:'',email:'',phone:'',logo:'/santa-motors-logo.png'}
   return <div className="staff-app">
@@ -106,7 +111,7 @@ function StaffApp({brand}) {
     <div className="staff-content"><header className="staff-header"><button className="icon-button staff-menu" aria-label="Open staff navigation" onClick={()=>setDrawer(true)}><Menu/></button>
       <span>Dealership workspace</span><div className="staff-identity"><span>{staff.name}<small>{roles[staff.role]}</small></span><button className="icon-button" aria-label="Sign out" onClick={logout}><LogOut size={19}/></button></div>
     </header><main className="staff-main"><div className="staff-title"><div><h1>{label}</h1>{active==='overview'&&<p>Welcome, {staff.name}.</p>}</div>
-      {!sellerQueue&&info?.write.includes(staff.role)&&<button className="button dark" onClick={()=>open(table,null)}><Plus size={17}/> Add {info.noun}</button>}
+      {canAdd&&rows.length>0&&<button className="button dark" onClick={()=>open(table,null)}><Plus size={17}/> Add {info.noun}</button>}
     </div><Notice error>{error}</Notice><Notice>{toast}</Notice>
     {active==='overview'&&<Overview data={data} reminders={reminders}/>}
     {active==='reminders'&&<ReminderList items={reminders}/>}
@@ -114,7 +119,8 @@ function StaffApp({brand}) {
     {active==='audit'&&<Audit/>}
     {active==='team'&&<Team data={data} refresh={refresh}/>}
     {active==='settings'&&<SettingsForm staff={staff} data={data} refresh={refresh}/>}
-    {info&&<div className="staff-panel">
+    {info&&rows.length===0&&<EmptyModule active={active} canAdd={canAdd} onAdd={()=>open(table,null)} data={data} role={staff.role}/>}
+    {info&&rows.length>0&&<div className="staff-panel">
       <label className="table-search"><Search size={17}/><input aria-label={'Search '+label.toLowerCase()} placeholder={'Search '+label.toLowerCase()} value={search} onChange={event=>setSearch(event.target.value)}/></label>
       <DataTable columns={info.columns.map(key=>[key,fieldLabel(key)])} rows={rows.filter(item=>info.columns.some(key=>String(display(data,info,item,key)).toLowerCase().includes(search.toLowerCase())))}
         render={(item,key)=>display(data,info,item,key)} action={item=><button className="text-button" onClick={()=>open(table,item)}>Open <ArrowUpRight size={14}/></button>}/>
@@ -127,12 +133,16 @@ function StaffApp({brand}) {
 function Overview({data,reminders}){
   const current=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Gaborone',year:'numeric',month:'2-digit'}).format(new Date()).slice(0,7)
   const sold=data.deals?.filter(item=>item.stage==='sold'&&item.sold_at?.startsWith(current))||[]
+  const needsRouting=data.leads?.filter(item=>!isSellerRequest(item.kind)&&!['closed','declined'].includes(item.status)&&(!item.assigned_to||!item.follow_up)).length||0
   return <><div className="metrics">
     {[['Available vehicles',data.vehicles?.filter(item=>item.status==='available').length||0,CarFront],
       ['Sales this month',sold.length,FileText],['Sales revenue this month',pula(sold.reduce((sum,item)=>sum+item.agreed,0)),Wallet],
-      ['Reminders',reminders.length,Bell]].map(([label,value,Icon])=><div className="metric" key={label}><Icon size={20}/><span>{label}</span><strong>{value}</strong></div>)}
-  </div><section className="staff-panel"><h2>Upcoming follow-ups and instalments</h2><ReminderList items={reminders.slice(0,8)}/></section></>
+      ['Overdue reminders',reminders.filter(item=>item.overdue).length,Bell]].map(([label,value,Icon])=><div className="metric" key={label}><Icon size={20}/><span>{label}</span><strong>{value}</strong></div>)}
+  </div>{needsRouting>0&&<section className="staff-panel guided-empty">
+    <h2>Buyer enquiries need attention</h2><p>{needsRouting} {needsRouting===1?'enquiry needs':'enquiries need'} a salesperson or follow-up date.</p>
+    <a className="button dark" href={hrefFor('/admin/leads')}>Open leads</a>
+  </section>}<section className="staff-panel"><h2>Upcoming follow-ups and instalments</h2><ReminderList items={reminders.slice(0,8)}/></section></>
 }
 function ReminderList({items}){
-  return <div className="staff-panel reminder-panel">{!items.length?<p className="empty-row">No reminders due within three days.</p>:items.map(item=><a key={item.entity+item.id} href={hrefFor('/admin/'+item.entity)}><CalendarClock size={17}/><span>{item.label}</span><time>{item.date}</time><ArrowUpRight size={16}/></a>)}</div>
+  return <div className="staff-panel reminder-panel">{!items.length?<p className="empty-row">No reminders due within three days.</p>:items.map(item=><a key={item.entity+item.id} href={hrefFor('/admin/'+item.entity)}><CalendarClock size={17}/><span>{item.label}</span><time dateTime={item.date} data-overdue={item.overdue}>{item.overdue ? 'Overdue · ' : ''}{item.date}</time><ArrowUpRight size={16}/></a>)}</div>
 }

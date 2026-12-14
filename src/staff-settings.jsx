@@ -78,7 +78,7 @@ export function Team({data,refresh}){
     <button className="button dark" disabled={busy}>Create staff account</button>
   </form></>
 }
-const brandFields=['name','location','email','phone']
+const brandFields=['name','location','email','phone','whatsapp','hours','map_location','company_line']
 export function SettingsForm({staff,data,refresh}){
   const [status,setStatus]=useState({})
   const [busy,setBusy]=useState(false)
@@ -111,8 +111,8 @@ export function SettingsForm({staff,data,refresh}){
     {staff.role==='owner'&&<form className="staff-panel settings-form" onSubmit={event=>save(event,'brand')}><h2>Dealership branding</h2><div className="record-fields">
       {brandFields.map(key=><label key={key}>{title(key)}<input name={key} type={key==='email'?'email':'text'} defaultValue={data.brand[key]} required={key==='name'}/></label>)}
       <label>Logo<input type="file" name="file" accept="image/png,image/jpeg"/></label>{data.brand.logo&&<label className="check"><input type="checkbox" name="remove_logo"/> Remove current logo</label>}
-      </div><button className="button dark" disabled={busy}>Save branding</button><p className="field-hint">Outgoing email {data.smtpReady?'is configured.':'requires the dealership SMTP provider.'}</p>
+      </div><button className="button dark" disabled={busy}>Save branding</button><p className="field-hint">Outgoing email {data.smtpReady?'is configured.':'requires a verified sender mailbox and an email provider configured for the hosted app.'}</p>
     </form>}
-    <form className="staff-panel settings-form" onSubmit={event=>save(event,'password')}><h2>Change password</h2><div className="record-fields"><label>Current password<input type="password" name="current" autoComplete="current-password" required/></label><label>New password<input type="password" name="password" autoComplete="new-password" required minLength="12"/></label></div><button className="button dark" disabled={busy}>Change password</button></form>
+    <form className="staff-panel settings-form" onSubmit={event=>save(event,'password')}><h2>Change password</h2><div className="record-fields"><label>Current password<input type="password" name="current" autoComplete="current-password" required/></label><label>New password<input type="password" name="password" autoComplete="new-password" required minLength="16" maxLength="72"/></label></div><button className="button dark" disabled={busy}>Change password</button></form>
   </>
 }

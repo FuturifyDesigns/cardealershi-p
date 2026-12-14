@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ArrowRight, ArrowUpRight, Calendar, CarFront, CircleCheck, Fuel, Gauge, MapPin, Menu, Settings2, X } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, Calendar, CarFront, CircleCheck, Gauge, MapPin, Menu, Settings2, X } from 'lucide-react'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 
@@ -8,7 +8,7 @@ gsap.registerPlugin(ScrollTrigger)
 import { api, asset, backend, distance, pula, title, vehicleName, watchUpdates } from './api'
 import { useSupabase } from './supabase'
 import { currentRoute, hrefFor, isAdminRoute, onRouteChange } from './routes'
-import { publicSettings, sampleVehicles } from './sample'
+import { publicSettings } from './sample'
 import { About, ContactPage, Footer, Hero, HomeIntro, PageHero, WhatsAppFloat, listingLink, showroomLink } from './showroom'
 import './style.css'
 import './showroom.css'
@@ -18,7 +18,6 @@ import './santa.css'
 
 const Staff = lazy(() => import('./staff'))
 const staticPreview = !useSupabase && (import.meta.env.VITE_STATIC_PREVIEW === '1' || window.location.hostname.endsWith('.github.io'))
-const sampleCatalogue = sampleVehicles.map(item => ({...item,price:item.price*100}))
 const listingFormRoute = '/showroom/list-your-car'
 const today = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Gaborone',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
 const initialFilters = {make:'',model:'',year:'',price:'',mileage:'',condition:''}
@@ -107,12 +106,12 @@ function App() {
       if (route === '/') {
         gsap.from('[data-hero-reveal]', { ...fade, stagger: .12 })
         gsap.from('.santa-services h2', {
-          ...fade,
+          ...fade, opacity: .8,
           scrollTrigger: { trigger: '.santa-services', start: 'top 90%', once: true },
         })
         content.querySelectorAll('.santa-service-card').forEach((card, index) => {
           gsap.from(card.querySelectorAll('[data-service-reveal]'), {
-            ...fade,
+            ...fade, opacity: .72,
             delay: mobile ? 0 : index * .12,
             stagger: .09,
             scrollTrigger: { trigger: card, start: 'top 88%', once: true },
@@ -127,7 +126,7 @@ function App() {
 
   if (!staticPreview && isAdminRoute(route)) return <Suspense fallback={<div className="waiting">Loading staff portal…</div>}><Staff brand={brand}/></Suspense>
 
-  const records = mode === 'preview' ? sampleCatalogue : vehicles
+  const records = vehicles
   const activeRecord = records.find(item => '/vehicle/'+item.id === route)
   const home = route === '/'
   const listingForm = route === listingFormRoute
@@ -161,7 +160,7 @@ function App() {
       {showroom && <PageHero heading="Showroom" section="showroom"/>}
       {showroom && <section className="catalogue shell" id="browse" aria-label="Showroom vehicles">
         <div className="section-heading"><h2>Browse vehicles</h2><div className="showroom-actions"><span>{mode === 'loading' ? 'Loading vehicles' : filtered.length+' '+(filtered.length===1 ? 'vehicle' : 'vehicles')}</span><a className="button outline" href={listingLink}>Submit a vehicle <ArrowUpRight size={15}/></a></div></div>
-        {['preview','demo','offline'].includes(mode) && <p className="mode-note">{mode === 'preview' ? 'Showroom preview · Sample vehicles' : mode === 'offline' ? 'The showroom connection is unavailable. Please check again shortly.' : 'Demo showroom · Sample vehicles and test enquiries.'}</p>}
+        {mode === 'offline' && <p className="mode-note">The showroom connection is unavailable. Please check again shortly.</p>}
         <div className="filter-bar" aria-label="Showroom filters">
           {[
             ['make','Make','All makes',makeOptions],['model','Model','All models',modelOptions],['year','Year from','Any year',yearOptions],
@@ -174,7 +173,7 @@ function App() {
         <div className="cards">{filtered.map(item=><VehicleCard key={item.id} vehicle={item}/>)}</div>
         {mode !== 'loading' && !filtered.length && <div className="empty">{Object.values(filters).some(Boolean) ? 'No vehicles match these filters.' : 'Coming soon'} {Object.values(filters).some(Boolean) && <button className="text-button" onClick={()=>setFilters(initialFilters)}>Clear filters</button>}</div>}
       </section>}
-      {activeRecord && <VehicleDetail key={activeRecord.id} vehicle={activeRecord} mode={mode} onRequest={kind=>openForm(kind,activeRecord)}/>}
+      {activeRecord && <VehicleDetail key={activeRecord.id} vehicle={activeRecord} brand={brand} mode={mode} onRequest={kind=>openForm(kind,activeRecord)}/>}
       {route === '/about' && <About brand={brand}/>}
       {listingForm && <section className="shell listing-form" id="list-your-car" tabIndex={-1} aria-label="Submit a vehicle"><div><h2>Submit a vehicle</h2><p className="listing-copy">Send photos and details. The Manager reviews the request and publishes approved cars to the showroom in real time.</p><a className="back-link" href={showroomLink}>Back to showroom</a></div><RequestForm kind="valuation" mode={mode} inline/></section>}
       {route === '/contact' && <ContactPage brand={brand} form={<RequestForm kind="contact" mode={mode} inline/>} listingForm={<RequestForm kind="valuation" mode={mode} inline/>}/>}
@@ -204,23 +203,44 @@ function VehicleCard({vehicle}) {
   </article>
 }
 
-function VehicleDetail({vehicle,mode,onRequest}) {
+function VehicleDetail({vehicle,brand,mode,onRequest}) {
   const photos = vehicle.photos || []
+  const [photo,setPhoto] = useState(0)
+  const stockNumber = 'SM-'+String(vehicle.id).padStart(4,'0')
+  const specs = [
+    ['Stock number',stockNumber],['Year',vehicle.year],['Make',vehicle.make],['Model',vehicle.model],['Trim',vehicle.trim],
+    ['Mileage',distance(vehicle.mileage)],['Colour',vehicle.colour],['Body type',vehicle.body_type],['Fuel',vehicle.fuel],
+    ['Transmission',vehicle.transmission],['Drivetrain',vehicle.drivetrain],['Condition',title(vehicle.condition)],
+  ]
+  const whatsapp = brand.whatsapp && brand.whatsapp+'?'+new URLSearchParams({text:'Hi Santa Motors, I would like to enquire about the '+vehicleName(vehicle)+' ('+stockNumber+').'})
   return <div className="shell detail-page">
     <a className="back-link" href={showroomLink}>Back to showroom <ArrowRight size={15}/></a>
     <div className="detail-layout">
-      <div className="detail-photo">{photos.length ? <AutoGallery photos={photos} label={vehicleName(vehicle)} priority/> : <CarFront size={100}/>}</div>
+      <div className="detail-media">
+        <div className="detail-photo">{photos.length ? <img src={asset(photos[photo] || photos[0])} alt={vehicleName(vehicle)+' photo '+(photo+1)} fetchPriority="high"/> : <CarFront size={100}/>}</div>
+        {photos.length>1 && <div className="detail-thumbnails" role="group" aria-label="Vehicle photos">
+          {photos.map((path,index)=><button type="button" key={path+index} aria-label={'Show photo '+(index+1)} aria-pressed={photo===index} onClick={()=>setPhoto(index)}><img src={asset(path)} alt="" width="98" height="68"/></button>)}
+        </div>}
+      </div>
       <div className="detail-content"><span className={'availability '+vehicle.status}>{title(vehicle.status)}</span><p className="overline">{vehicle.year} · {title(vehicle.condition)}</p>
         <h1>{vehicle.make} {vehicle.model}</h1><strong className="detail-price">{pula(vehicle.price)}</strong>
-        <div className="spec-line"><span><Gauge size={18}/>{distance(vehicle.mileage)}</span>{vehicle.transmission && <span><Settings2 size={18}/>{vehicle.transmission}</span>}{vehicle.fuel && <span><Fuel size={18}/>{vehicle.fuel}</span>}</div>
-        {vehicle.trim && <p>Trim · {vehicle.trim}</p>}{vehicle.colour && <p>Colour · {vehicle.colour}</p>}
-        <p className="preserve">{vehicle.description}</p>
-        <div className="finance"><strong>Financing enquiries</strong><p className="preserve">{vehicle.financing || 'Ask the dealership about payment and instalment options for this vehicle.'}</p></div>
+        <h2>Vehicle specifications</h2>
+        <dl className="detail-specs">{specs.filter(([,value])=>value).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+        <section className="detail-notes"><h2>Condition and service history</h2>
+          {vehicle.description && <p className="preserve">{vehicle.description}</p>}
+          <p className="preserve">{vehicle.service_history || 'Ask about service records and condition notes for this vehicle.'}</p>
+        </section>
+        <section className="finance"><h2>Financing enquiries</h2>
+          {vehicle.financing && <p className="preserve">{vehicle.financing}</p>}
+          <p>Ask what deposit, repayment period and documents may be required for this vehicle. Request a written quote for the full price and any fees before committing.</p>
+          <p>Availability and terms depend on the payment option and any lender approval.</p>
+        </section>
         {['preview','offline'].includes(mode) ? <ComingSoon/> : <div className="detail-actions">
           <button className="button dark" onClick={()=>onRequest('enquiry')}>Enquire now <ArrowRight size={16}/></button>
           <button className="button outline" onClick={()=>onRequest('test-drive')}><Calendar size={16}/> Request test drive</button>
           {vehicle.status==='available' && <button className="button outline" onClick={()=>onRequest('reservation')}>Request reservation</button>}
         </div>}
+        {whatsapp && <a className="button outline detail-whatsapp" href={whatsapp} target="_blank" rel="noopener noreferrer">Ask on WhatsApp <ArrowUpRight size={16}/></a>}
       </div>
     </div>
   </div>

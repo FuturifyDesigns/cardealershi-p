@@ -66,29 +66,31 @@ const photos = (value: unknown) => {
 };
 
 const t = string;
+const id = (value: unknown) => value == null || value === "" ? null : integer(1, Number.MAX_SAFE_INTEGER)(value);
 
 export const fields: Record<string, Record<string, (v: unknown) => unknown>> = {
   vehicles: {
     vin: (v) => t(24, true)(v).toUpperCase(), make: t(70, true), model: t(70, true), trim: t(80),
     year: integer(1900, new Date().getFullYear() + 1), mileage: integer(0, 3000000), transmission: t(35), fuel: t(35), colour: t(40),
+    body_type: t(40), drivetrain: t(35), service_history: t(3000),
     condition: choice("new", "used"), status: choice("available", "reserved", "sold", "incoming", "hidden"),
-    price: cash(), purchase_price: cash(), supplier_id: integer(1, Number.MAX_SAFE_INTEGER), description: t(4000), financing: t(2000), photos,
+    price: cash(), purchase_price: cash(), supplier_id: id, description: t(4000), financing: t(2000), photos,
   },
   suppliers: { name: t(140, true), type: choice("Supplier", "Auction", "Private seller", "Trade-in"), email, phone: t(36), notes: t(2000) },
-  customers: { name: t(140, true), email, phone: t(36), preferences: t(2000), assigned_to: integer(1, Number.MAX_SAFE_INTEGER) },
+  customers: { name: t(140, true), email, phone: t(36), preferences: t(2000), assigned_to: id },
   leads: {
     kind: choice("enquiry", "test-drive", "reservation", "valuation", "consignment", "contact"), name: t(140, true), email, phone: t(36),
-    message: t(3000), vehicle_id: integer(1, Number.MAX_SAFE_INTEGER), customer_id: integer(1, Number.MAX_SAFE_INTEGER), requested_at: date,
-    car_details: t(1000), photos, assigned_to: integer(1, Number.MAX_SAFE_INTEGER),
+    message: t(3000), vehicle_id: id, customer_id: id, requested_at: date,
+    car_details: t(1000), photos, assigned_to: id,
     status: choice("new", "contacted", "approved", "closed", "declined"), follow_up: date,
   },
   interactions: {
-    customer_id: integer(1, Number.MAX_SAFE_INTEGER), lead_id: integer(1, Number.MAX_SAFE_INTEGER),
+    customer_id: id, lead_id: id,
     channel: choice("Email", "Phone", "WhatsApp", "In person", "Other"), notes: t(3000, true),
   },
   deals: {
     vehicle_id: integer(1, Number.MAX_SAFE_INTEGER), customer_id: integer(1, Number.MAX_SAFE_INTEGER),
-    salesperson_id: integer(1, Number.MAX_SAFE_INTEGER), agreed: cash(1),
+    salesperson_id: id, agreed: cash(1),
     stage: choice("quote", "negotiating", "reserved", "sold", "cancelled"),
     payment_type: choice("cash", "instalment"), notes: t(4000),
   },
@@ -99,12 +101,12 @@ export const fields: Record<string, Record<string, (v: unknown) => unknown>> = {
     reference: t(140), kind: choice("deposit", "instalment", "final", "payment"),
   },
   expenses: {
-    vehicle_id: integer(1, Number.MAX_SAFE_INTEGER),
+    vehicle_id: id,
     category: choice("Repairs", "Transport", "Preparation", "Marketing", "Administration", "Other"),
     amount: cash(1), expense_date: requiredDate, notes: t(2000),
   },
   orders: {
-    supplier_id: integer(1, Number.MAX_SAFE_INTEGER), vehicle_id: integer(1, Number.MAX_SAFE_INTEGER),
+    supplier_id: integer(1, Number.MAX_SAFE_INTEGER), vehicle_id: id,
     description: t(2000, true), cost: cash(), delivery_date: date,
     status: choice("draft", "ordered", "in-transit", "received", "cancelled"), notes: t(2000),
   },

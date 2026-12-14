@@ -1,6 +1,22 @@
 import { all, one, run, transaction, insert, update, audit, today } from './db.mjs'
 import { assert, fields, isSellerRequest, validate, visible } from './fields.mjs'
 
+export function linkBuyerCustomer(lead) {
+  if (isSellerRequest(lead.kind)) return null
+  const email = lead.email?.trim().toLowerCase()
+  const phone = lead.phone?.replace(/\D/g,'')
+  const customer = lead.customer_id
+    ? one('SELECT * FROM customers WHERE id=?',lead.customer_id)
+    : (email && one('SELECT * FROM customers WHERE lower(trim(email))=? ORDER BY id LIMIT 1',email)) ||
+      (phone && all('SELECT * FROM customers WHERE phone IS NOT NULL ORDER BY id').find(row=>row.phone.replace(/\D/g,'')===phone))
+  if (!customer) return insert('customers',{name:lead.name,email:email||null,phone:lead.phone,assigned_to:lead.assigned_to})
+  if (lead.assigned_to) {
+    assert(!customer.assigned_to || customer.assigned_to===lead.assigned_to,'This customer is assigned to another salesperson. Reassign the customer first.')
+    if (!customer.assigned_to) update('customers',customer.id,{assigned_to:lead.assigned_to})
+  }
+  return customer.id
+}
+
 export function reviewSellerRequest(staff,id,decision,body) {
   assert(['owner','manager'].includes(staff.role),'Only the Owner or Manager can review seller requests',403)
   return transaction(() => {
@@ -66,6 +82,14 @@ export function saveRecord(table, staff, id, changes) {
       if (table === 'leads' && next.customer_id) {
         assert(visible('customers',staff,next.customer_id).length,'Customer not found',404)
       }
+    }
+    if (table === 'leads' && !isSellerRequest(next.kind)) {
+      const assigned_to=Object.hasOwn(changes,'assigned_to')?changes.assigned_to:next.assigned_to
+      if (!['closed','declined'].includes(next.status)) {
+        assert(assigned_to && one("SELECT id FROM staff WHERE id=? AND role='sales' AND active=1",assigned_to),'Assign an active salesperson')
+        assert(next.follow_up,'Enter a follow-up date')
+      }
+      changes.customer_id=linkBuyerCustomer({...next,assigned_to})
     }
     if (table === 'interactions') {
       assert(next.customer_id || next.lead_id,'Choose a lead or customer')

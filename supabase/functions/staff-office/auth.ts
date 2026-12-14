@@ -5,7 +5,7 @@ export const cors = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-export type Staff = { id: number; email: string; name: string; role: string; active: boolean };
+export type Staff = { id: number; email: string; name: string; role: string; active: boolean; must_change_password: boolean };
 
 export function clients(req: Request) {
   const authHeader = req.headers.get("Authorization") || "";
@@ -16,12 +16,18 @@ export function clients(req: Request) {
   return { userClient, admin, authHeader };
 }
 
-export async function requireStaff(req: Request, roles?: string[]): Promise<{ staff: Staff; admin: SupabaseClient; userClient: SupabaseClient }> {
+export async function identifyStaff(req: Request) {
   const { userClient, admin } = clients(req);
   const { data: { user }, error } = await userClient.auth.getUser();
   if (error || !user) throw httpError("Sign in required", 401);
-  const { data: staff } = await admin.from("staff").select("id,email,name,role,active").eq("auth_user_id", user.id).eq("active", true).maybeSingle();
+  const { data: staff } = await admin.from("staff").select("id,email,name,role,active,must_change_password").eq("auth_user_id", user.id).eq("active", true).maybeSingle();
   if (!staff) throw httpError("Sign in required", 401);
+  return { staff: staff as Staff, admin, userClient, user };
+}
+
+export async function requireStaff(req: Request, roles?: string[]) {
+  const { staff, admin, userClient } = await identifyStaff(req);
+  if (staff.must_change_password) throw httpError("Change your temporary password before opening the workspace", 403);
   if (roles && !roles.includes(staff.role)) throw httpError("Your role cannot access this", 403);
   return { staff, admin, userClient };
 }

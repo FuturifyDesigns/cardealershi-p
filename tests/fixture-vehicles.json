@@ -1,0 +1,56 @@
+[
+  {
+    "id": 1,
+    "make": "Toyota",
+    "model": "Hilux",
+    "year": 2019,
+    "mileage": 118000,
+    "price": 265000,
+    "condition": "used",
+    "status": "available",
+    "transmission": "Manual",
+    "fuel": "Diesel",
+    "body_type": "Bakkie",
+    "drivetrain": "4WD",
+    "photos": [
+      "/santa/yard-staff-alt.jpg",
+      "/santa/yard-showroom-alt.jpg"
+    ]
+  },
+  {
+    "id": 2,
+    "make": "Toyota",
+    "model": "Fortuner",
+    "year": 2018,
+    "mileage": 124000,
+    "price": 235000,
+    "condition": "used",
+    "status": "available",
+    "transmission": "Automatic",
+    "fuel": "Diesel",
+    "body_type": "SUV",
+    "drivetrain": "4WD",
+    "photos": [
+      "/santa/yard-showroom.jpg",
+      "/santa/yard-about-alt.jpg"
+    ]
+  },
+  {
+    "id": 3,
+    "make": "Volkswagen",
+    "model": "Golf",
+    "year": 2017,
+    "mileage": 124000,
+    "price": 118000,
+    "condition": "used",
+    "status": "available",
+    "transmission": "Automatic",
+    "fuel": "Petrol",
+    "body_type": "Hatchback",
+    "drivetrain": "FWD",
+    "photos": [
+      "/santa/yard-home-alt.jpg",
+      "/santa/yard-about-alt.jpg"
+    ]
+  }
+]

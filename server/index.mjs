@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path'
 import { once } from 'node:events'
 import { all, one, run, insert, update, transaction, audit, digest, random, hashPassword, verifyPassword, settings, today, demo, uploads, saveBackup } from './db.mjs'
 import { assert, validate, fields, email, date, choice, isSellerRequest, catalog, visible, permissions } from './fields.mjs'
-import { dealSummary, saveRecord, removeInstalment, removeVehicle, report, reviewSellerRequest } from './business.mjs'
+import { dealSummary, saveRecord, removeInstalment, removeVehicle, report, reviewSellerRequest,linkBuyerCustomer } from './business.mjs'
 import { sendDocumentFile, sendDocument, sendWorkbook, money } from './documents.mjs'
 import { refreshReminders, sendEmail, smtpReady } from './reminders.mjs'
 
@@ -90,8 +90,8 @@ const idOf = req => {
   return id
 }
 const publicBrand = () => {
-  const {name,location,email,phone,logo} = settings()
-  return {name,location,email,phone,logo}
+  const values=settings()
+  return Object.fromEntries(['name','location','email','phone','logo','whatsapp','facebook','tiktok','hours','map_location','company_line'].map(key=>[key,values[key]]))
 }
 const managedRoles = ['accountant','sales']
 const listStaff = () => all('SELECT id,name,email,role,active,created_at FROM staff ORDER BY name')
@@ -157,6 +157,7 @@ app.post('/api/requests',limiter(12,60*60*1000),upload.array('files',8),(req,res
   if (['test-drive','reservation'].includes(values.kind)) assert(values.requested_at >= today(),'Choose today or a future date')
   values.photos = JSON.stringify(storePhotos(sell ? req.files : []))
   const id = transaction(() => {
+    values.customer_id=linkBuyerCustomer(values)
     const saved = insert('leads',values)
     audit(null,'public request','leads',saved,values.kind)
     return saved
@@ -227,7 +228,7 @@ app.patch('/api/staff/team/:id',allow('manager'),(req,res) => {
 })
 app.put('/api/staff/brand',allow('owner'),(req,res) => {
   transaction(() => {
-    for (const key of ['name','location','email','phone','logo']) {
+    for (const key of ['name','location','email','phone','logo','whatsapp','hours','map_location','company_line']) {
       const value = String(req.body[key] ?? '').trim()
       assert(value.length <= 260 && (key !== 'name' || value),'Invalid branding')
       if (key === 'email') email(value)
@@ -260,7 +261,7 @@ app.get('/api/staff/reminders',async (req,res) => {
       reminders.push({entity:'instalments',id:item.id,date:item.due_date,label:'Deal #'+id+' · '+money(item.remaining)+' outstanding'})
     }
   }
-  res.json(reminders.sort((a,b)=>a.date.localeCompare(b.date)))
+  res.json(reminders.sort((a,b)=>a.date.localeCompare(b.date)).map(item=>({...item,overdue:item.date<today()})))
 })
 app.post('/api/staff/seller-requests/:id/review',allow('owner','manager'),(req,res) => {
   const decision = choice('publish','decline')(req.body?.decision)
@@ -273,14 +274,12 @@ app.post('/api/staff/seller-requests/:id/review',allow('owner','manager'),(req,r
 app.post('/api/staff/convert-lead/:id',allow('owner','manager','sales'),(req,res) => {
   const id = idOf(req)
   const lead = visible('leads',req.staff,id)[0]
-  assert(lead,'Lead not found',404)
+  assert(lead && !isSellerRequest(lead.kind),'Buyer lead not found',404)
   const customerId = transaction(() => {
     const linked = one('SELECT customer_id FROM leads WHERE id=?',id).customer_id
     if (linked) return linked
-    const duplicate = lead.email && one('SELECT id FROM customers WHERE lower(email)=lower(?) AND assigned_to IS ?',lead.email,lead.assigned_to)
-    const saved = duplicate?.id || insert('customers',{
-      name:lead.name,email:lead.email,phone:lead.phone,assigned_to:lead.assigned_to,preferences:lead.car_details,
-    })
+    assert(lead.assigned_to && lead.follow_up,'Assign a salesperson and enter a follow-up date first')
+    const saved = linkBuyerCustomer(lead)
     update('leads',id,{customer_id:saved})
     audit(req.staff,'link customer','leads',id,'Customer #'+saved)
     return saved
