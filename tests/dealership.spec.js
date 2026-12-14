@@ -318,10 +318,11 @@ test('empty showroom gives customers a next step',async({page})=>{
 })
 
 test('about, contact, carousel and sign-in portal work from public navigation',async({page,request})=>{
+  await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('/')
   await expect(page.locator('.motor-hero .auto-gallery img')).toHaveCount(2)
   await expect(page.getByRole('heading',{name:'SANTA MOTORS',exact:true})).toBeVisible()
-  const services=page.getByRole('region',{name:'Discover your next vehicle'})
+  const services=page.getByRole('region',{name:'What we do',exact:true})
   await expect(services.getByRole('heading',{level:3})).toHaveText('Explore the showroom')
   await expect(services.getByRole('link',{name:'See available vehicles'})).toHaveAttribute('href','/showroom')
   const nav=page.getByRole('navigation',{name:'Main navigation'})

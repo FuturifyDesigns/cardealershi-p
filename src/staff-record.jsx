@@ -264,10 +264,10 @@ export function RecordDialog({section,record:initialRecord,staff,data,close,chan
     const values=field.table?(data[field.table]||[]).filter(item=>key!=='assigned_to'||section!=='leads'||item.role==='sales'&&item.active!==false&&item.active!==0).map(item=>[item.id,relatedLabel(data,field.table,item)]):field.options?.filter(item=>!sellerLead || key!=='status' || item===record.status || !['approved','declined'].includes(item)).map(item=>[item,title(item)])
     if(values&&form[key]&&!values.some(([id])=>String(id)===String(form[key])))values.push([form[key],title(form[key])])
     return <div key={key} className={['textarea','photos'].includes(field.type)?'wide':''}>
-      <label htmlFor={'field-'+key}>
-        {fieldLabel(key)}
-        <span className="optional">{required?'Required':'Optional'}</span>
-      </label>
+      <div className="record-field-label">
+        <label htmlFor={'field-'+key}>{fieldLabel(key)}</label>
+        <span className="optional" aria-hidden="true">{required?'Required':'Optional'}</span>
+      </div>
       {field.type==='textarea'
         ? <StableField as="textarea" id={'field-'+key} name={key} rows="3" required={required&&!locked} disabled={locked} readOnly={locked} value={form[key]} onChange={value=>setField(key,value)}/>
         : field.type==='photos'?<>

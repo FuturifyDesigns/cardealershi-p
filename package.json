@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Management",
   "scripts": {
+    "pretest": "npm run build",
     "test": "node tests/run.mjs",
     "dev": "vite",
     "start": "node --env-file-if-exists=.env server/index.mjs",
