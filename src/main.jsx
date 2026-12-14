@@ -105,17 +105,22 @@ function App() {
       const fade = { opacity: 0, y: mobile ? 12 : 20, duration: .48, ease: 'power2.out', clearProps: 'opacity,transform' }
       if (route === '/') {
         gsap.from('[data-hero-reveal]', { ...fade, stagger: .12 })
-        gsap.from('.santa-services h2', {
-          ...fade, opacity: .8,
-          scrollTrigger: { trigger: '.santa-services', start: 'top 90%', once: true },
+        gsap.from('.santa-services-intro > *', {
+          ...fade, opacity: .78, stagger: .09,
+          scrollTrigger: { trigger: '.santa-services-intro', start: 'top 90%', once: true },
         })
         content.querySelectorAll('.santa-service-card').forEach((card, index) => {
-          gsap.from(card.querySelectorAll('[data-service-reveal]'), {
-            ...fade, opacity: .72,
-            delay: mobile ? 0 : index * .12,
-            stagger: .09,
-            scrollTrigger: { trigger: card, start: 'top 88%', once: true },
+          const timeline = gsap.timeline({
+            scrollTrigger: { trigger: card, start: 'top 86%', once: true },
+            delay: mobile ? 0 : index * .10,
           })
+          timeline.from(card.querySelector('.santa-service-photo img'), {
+            scale: 1.08, opacity: .68, duration: mobile ? .48 : .76, ease: 'power2.out',
+            clearProps: 'opacity,transform',
+          }, 0)
+          timeline.from(card.querySelectorAll('[data-service-reveal]'), {
+            ...fade, opacity: .74, stagger: .08, immediateRender: true,
+          }, .14)
         })
       } else {
         gsap.from('[data-enter]', { ...fade, duration: mobile ? .38 : .62, stagger: mobile ? .05 : .08 })
@@ -160,8 +165,7 @@ function App() {
       {showroom && <PageHero heading="Showroom" section="showroom"/>}
       {showroom && <section className="catalogue shell" id="browse" aria-label="Showroom vehicles">
         <div className="section-heading"><h2>Browse vehicles</h2><div className="showroom-actions"><span>{mode === 'loading' ? 'Loading vehicles' : filtered.length+' '+(filtered.length===1 ? 'vehicle' : 'vehicles')}</span><a className="button outline" href={listingLink}>Submit a vehicle <ArrowUpRight size={15}/></a></div></div>
-        {mode === 'offline' && <p className="mode-note">The showroom connection is unavailable. Please check again shortly.</p>}
-        <div className="filter-bar" aria-label="Showroom filters">
+        {records.length>0 && <><div className="filter-bar" aria-label="Showroom filters">
           {[
             ['make','Make','All makes',makeOptions],['model','Model','All models',modelOptions],['year','Year from','Any year',yearOptions],
             ['price','Maximum price','Any price',[[150000,'P150,000'],[300000,'P300,000'],[500000,'P500,000'],[1000000,'P1,000,000']]],
@@ -170,14 +174,25 @@ function App() {
           ].map(([key,label,placeholder,options])=><label key={key}>{label}<select value={filters[key]} onChange={event=>setFilters({...filters,[key]:event.target.value,...(key==='make' ? {model:''} : {})})}><option value="">{placeholder}</option>{options.map(item=><option key={Array.isArray(item)?item[0]:item} value={Array.isArray(item)?item[0]:item}>{Array.isArray(item)?item[1]:item}</option>)}</select></label>)}
         </div>
         <div className="sort-row"><button className="text-button" type="button" onClick={()=>setFilters(initialFilters)} disabled={!Object.values(filters).some(Boolean)}>Clear filters</button><label>Sort by <select value={sort} onChange={e=>setSort(e.target.value)}><option value="recent">Recently listed</option><option value="low">Lowest price</option><option value="high">Highest price</option><option value="mileage">Lowest mileage</option></select></label></div>
-        <div className="cards">{filtered.map(item=><VehicleCard key={item.id} vehicle={item}/>)}</div>
-        {mode !== 'loading' && !filtered.length && <div className="empty">{Object.values(filters).some(Boolean) ? 'No vehicles match these filters.' : 'Coming soon'} {Object.values(filters).some(Boolean) && <button className="text-button" onClick={()=>setFilters(initialFilters)}>Clear filters</button>}</div>}
+        <div className="cards">{filtered.map(item=><VehicleCard key={item.id} vehicle={item}/>)}</div></>}
+        {mode !== 'loading' && !filtered.length && (records.length ? <div className="santa-public-empty">
+          <h3>No vehicles match your filters</h3><p>Try a different make, price range or mileage.</p>
+          <button className="button outline" onClick={()=>setFilters(initialFilters)}>Show all vehicles</button>
+        </div> : <div className="santa-public-empty">
+          <h3>{mode==='offline'?'The showroom is temporarily unavailable':'No vehicles are listed right now'}</h3>
+          <p>{mode==='offline'?'Check back shortly, or contact us for current availability.':'Contact the team to ask about incoming vehicles or arrange a visit.'}</p>
+          <a className="button outline" href={hrefFor('/contact')}>Contact Santa Motors <ArrowRight size={16}/></a>
+        </div>)}
       </section>}
       {activeRecord && <VehicleDetail key={activeRecord.id} vehicle={activeRecord} brand={brand} mode={mode} onRequest={kind=>openForm(kind,activeRecord)}/>}
       {route === '/about' && <About brand={brand}/>}
       {listingForm && <section className="shell listing-form" id="list-your-car" tabIndex={-1} aria-label="Submit a vehicle"><div><h2>Submit a vehicle</h2><p className="listing-copy">Send photos and details. The Manager reviews the request and publishes approved cars to the showroom in real time.</p><a className="back-link" href={showroomLink}>Back to showroom</a></div><RequestForm kind="valuation" mode={mode} inline/></section>}
       {route === '/contact' && <ContactPage brand={brand} form={<RequestForm kind="contact" mode={mode} inline/>} listingForm={<RequestForm kind="valuation" mode={mode} inline/>}/>}
-      {!publicPage && !activeRecord && !isAdminRoute(route) && <div className="shell empty"><h1>{mode === 'loading' ? 'Loading vehicle' : 'Listing unavailable'}</h1><a href={showroomLink}>Back to showroom <ArrowRight size={16}/></a></div>}
+      {!publicPage && !activeRecord && !isAdminRoute(route) && <div className="shell santa-public-empty">
+        <h1>{mode === 'loading' ? 'Loading vehicle' : mode==='offline' ? 'Unable to load this listing' : 'Listing unavailable'}</h1>
+        {mode !== 'loading' && <p>{mode==='offline'?'Please check back shortly.':'This listing may have been sold or removed. Browse the showroom to see what is available.'}</p>}
+        <a className="button outline" href={showroomLink}>Back to showroom <ArrowRight size={16}/></a>
+      </div>}
     </main>
     <Footer brand={brand} brandElement={<Brand brand={brand} light/>}/>
     <WhatsAppFloat brand={brand}/>
@@ -185,7 +200,9 @@ function App() {
   </div>
 }
 
-function ComingSoon(){return <p className="coming-soon">Coming soon</p>}
+function EnquiriesUnavailable(){
+  return <p className="coming-soon">Online enquiries are temporarily unavailable. Please contact the dealership directly.</p>
+}
 
 function VehicleCard({vehicle}) {
   const detail = hrefFor('/vehicle/'+vehicle.id)
@@ -235,7 +252,7 @@ function VehicleDetail({vehicle,brand,mode,onRequest}) {
           <p>Ask what deposit, repayment period and documents may be required for this vehicle. Request a written quote for the full price and any fees before committing.</p>
           <p>Availability and terms depend on the payment option and any lender approval.</p>
         </section>
-        {['preview','offline'].includes(mode) ? <ComingSoon/> : <div className="detail-actions">
+        {['preview','offline'].includes(mode) ? <EnquiriesUnavailable/> : <div className="detail-actions">
           <button className="button dark" onClick={()=>onRequest('enquiry')}>Enquire now <ArrowRight size={16}/></button>
           <button className="button outline" onClick={()=>onRequest('test-drive')}><Calendar size={16}/> Request test drive</button>
           {vehicle.status==='available' && <button className="button outline" onClick={()=>onRequest('reservation')}>Request reservation</button>}
@@ -272,7 +289,7 @@ function RequestForm({kind,record,mode,inline=false}) {
     catch(error){setError(error.message)}
     finally{setBusy(false)}
   }
-  if (mode === 'preview') return <ComingSoon/>
+  if (['preview','offline'].includes(mode)) return <EnquiriesUnavailable/>
   if (result) return <div className="request-form"><CircleCheck size={38}/><h2>Request received</h2><p>Reference #{result.id}</p></div>
   return <form className="request-form" onSubmit={submit}>
     {!(inline&&kind==='valuation')&&<h2>{requestTitles[kind]}</h2>}

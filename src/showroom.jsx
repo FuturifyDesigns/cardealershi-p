@@ -8,9 +8,9 @@ export const showroomLink = hrefFor('/showroom')
 export const listingLink = hrefFor('/contact')+'#list-your-car'
 
 const services = [
-  {title:'Explore the showroom',image:'/santa/yard-showroom.jpg',description:'Browse current listings and compare prices and vehicle details.',href:showroomLink,action:'See available vehicles'},
-  {title:'Plan a viewing',image:'/santa/contact-team.jpg',description:'Ask the Santa Motors team about a listing or arrange a time to see a vehicle in person.',href:hrefFor('/contact'),action:'Contact Santa Motors'},
-  {title:'Sell your vehicle',image:'/santa/valuation.jpg',description:'Send your vehicle details and photos for a valuation or to discuss selling on consignment.',href:listingLink,action:'Submit a vehicle'},
+  {title:'Explore the showroom',image:'/santa/service-showroom.jpg',description:'Browse current listings and compare vehicle details and prices.',href:showroomLink,action:'See available vehicles'},
+  {title:'Plan a viewing',image:'/santa/service-viewing.jpg',description:'Ask about a vehicle or arrange a time to see it in person.',href:hrefFor('/contact'),action:'Contact Santa Motors'},
+  {title:'Sell your vehicle',image:'/santa/service-valuation.jpg',description:'Send details and photos for a valuation or consignment review.',href:listingLink,action:'Submit a vehicle'},
 ]
 
 const aboutPoints = [
@@ -52,7 +52,7 @@ export function SocialLinks({brand,label='Follow SANTA MOTORS'}) {
 export function WhatsAppFloat({brand}) {
   if (!brand.whatsapp) return null
   return <a className="whatsapp-float" href={brand.whatsapp} target="_blank" rel="noopener noreferrer" aria-label="Chat with SANTA MOTORS on WhatsApp">
-    <WhatsAppIcon/>
+    <WhatsAppIcon size={29}/>
   </a>
 }
 
@@ -80,11 +80,13 @@ export function Hero({brand}){
 
 export function HomeIntro({brand}){
   return <section className="shell santa-services" aria-labelledby="santa-services-heading">
-    <h2 id="santa-services-heading">What we do</h2>
-    <p className="santa-home-lead">Buy, view or sell a vehicle with {brand.name} in Gaborone.</p>
+    <div className="santa-services-intro">
+      <h2 id="santa-services-heading">What we do</h2>
+      <p className="santa-home-lead">Buy, view or sell a vehicle with {brand.name} in Gaborone.</p>
+    </div>
     <div className="santa-service-grid">{services.map(service=><article className="santa-service-card" key={service.title}>
-      <img src={asset(service.image)} alt="" loading="eager" decoding="async" data-service-reveal/>
-      <div>
+      <div className="santa-service-photo"><img src={asset(service.image)} width="764" height="508" alt="" loading="eager" decoding="async"/></div>
+      <div className="santa-service-copy">
         <h3 data-service-reveal>{service.title}</h3>
         <p data-service-reveal>{service.description}</p>
         <a className="text-button" href={service.href} data-service-reveal>{service.action} <ArrowUpRight size={16} aria-hidden="true"/></a>
@@ -111,10 +113,9 @@ export function About({brand}){
         <p data-enter>Our focus is imported vehicles from the UK, Japan and Singapore. Each published listing shows the condition and details of the vehicle on offer.</p>
         <div className="santa-about-actions">
           <a href={showroomLink} className="button outline">Open the showroom <ArrowUpRight size={17}/></a>
-          <SocialLinks brand={brand}/>
         </div>
       </div>
-      <img src={asset('/santa/yard-handover.jpg')} alt="Illustration of a dealership adviser checking a vehicle" loading="eager" decoding="async"/>
+      <img src={asset('/santa/about-paperwork.jpg')} alt="Illustration of dealership staff reviewing vehicle paperwork" loading="eager" decoding="async"/>
     </section>
     <section className="shell santa-buying" aria-labelledby="buying-heading">
       <h2 id="buying-heading">How buying works</h2>
@@ -128,7 +129,6 @@ export function About({brand}){
         <p>Ask about a listing, arrange a viewing or enquire about selling your vehicle.</p>
       </div>
       <div className="santa-about-actions">
-        {brand.whatsapp && <a className="button accent" href={brand.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp us <ArrowUpRight size={17}/></a>}
         <a className="button outline" href={hrefFor('/contact')}>Visit or call <ArrowUpRight size={17}/></a>
       </div>
     </section>
@@ -165,10 +165,11 @@ export function ContactPage({brand,form,listingForm}){
   </>
 }
 
-export function ContactDetails({brand,detailed=false}){
+export function ContactDetails({brand,detailed=false,plainPhone=false}){
   return <address className={'contact-details'+(detailed?' contact-details-rich':'')}>
     <span><MapPin size={19}/> {brand.location}</span>
-    {brand.phone && <a href={'tel:'+brand.phone.replace(/\s+/g,'')}><Phone size={18}/> {brand.phone}</a>}
+    {brand.phone && (plainPhone ? <span><Phone size={18}/> {brand.phone}</span> :
+      <a href={'tel:'+brand.phone.replace(/\s+/g,'')}><Phone size={18}/> {brand.phone}</a>)}
     {brand.email && <a href={'mailto:'+brand.email}><Mail size={18}/> {brand.email}</a>}
   </address>
 }
@@ -176,9 +177,15 @@ export function ContactDetails({brand,detailed=false}){
 export function Footer({brand,brandElement}){
   return <footer className="site-footer">
     <div className="shell footer-grid">
-      <div className="footer-brand">{brandElement}<ContactDetails brand={brand}/><SocialLinks brand={brand}/></div>
+      <div className="footer-brand">{brandElement}<p>Find your next drive.</p></div>
       <div className="footer-nav"><strong>Explore</strong><a href={showroomLink}>Showroom <ArrowUpRight size={14}/></a><a href={hrefFor('/about')}>About us <ArrowUpRight size={14}/></a><a href={listingLink}>Submit a vehicle <ArrowUpRight size={14}/></a></div>
-      <div className="footer-nav"><strong>Get in touch</strong><a href={hrefFor('/contact')}>Contact us <ArrowUpRight size={14}/></a>{brand.whatsapp && <a href={brand.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp <ArrowUpRight size={14}/></a>}<a href={'tel:'+brand.phone.replace(/\s+/g,'')}>{brand.phone} <ArrowUpRight size={14}/></a></div>
+      <div className="footer-nav footer-contact">
+        <strong>Get in touch</strong>
+        <ContactDetails brand={brand} plainPhone/>
+        <a href={hrefFor('/contact')}>Contact us <ArrowUpRight size={14}/></a>
+        {brand.whatsapp && <a href={brand.whatsapp} target="_blank" rel="noopener noreferrer"><WhatsAppIcon size={15}/> WhatsApp</a>}
+        <SocialLinks brand={brand}/>
+      </div>
     </div>
     <div className="shell footer-bottom"><span>© {new Date().getFullYear()} {brand.name}</span><a href="https://futurifydesigns.com" rel="noopener noreferrer">Built by Futurify Designs</a></div>
   </footer>

@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { unzipSync,strFromU8 } from 'fflate'
 import { readFileSync } from 'node:fs'
+import { printLogo } from '../supabase/functions/staff-office/print-logo.mjs'
 
 const demoPasswords={
   owner:'Motorhouse!Demo-Owner27',manager:'Motorhouse!Demo-Manager27',
@@ -170,7 +171,7 @@ test('purchase receipt, quote, stock sync, deposits, instalments, profit and exp
     expect(word.headers()['content-type']).toContain('wordprocessingml.document')
     const files=unzipSync(new Uint8Array(await word.body()))
     expect(strFromU8(files['word/document.xml'])).toContain('SANTA MOTORS')
-    expect(Object.keys(files).some(key=>/^word\/media\/.+\.(png|jpg)$/.test(key))).toBe(true)
+    expect(Object.keys(files).some(key=>/^word\/media\/.+\.png$/.test(key)&&Buffer.from(files[key]).equals(printLogo(Buffer).data))).toBe(true)
   }
   const params='vehicle='+vehicleId+'&supplier='+supplierId+'&salesperson='+staff.id+'&from='+date+'&to='+date
   const report=await (await accountant.get('/api/staff/reports?'+params)).json()
@@ -221,12 +222,24 @@ test('homepage reveals services on scroll and respects reduced motion',async({pa
   await expect(page.getByRole('heading',{name:'SANTA MOTORS',exact:true})).toHaveCSS('opacity','1')
   const lastCard=page.getByRole('article').filter({has:page.getByRole('heading',{name:'Sell your vehicle',exact:true})})
   const action=lastCard.getByRole('link',{name:'Submit a vehicle'})
-  await expect(action).toHaveCSS('opacity','0.72')
+  await expect(action).toHaveCSS('opacity','0.74')
   await lastCard.evaluate(card=>card.scrollIntoView({block:'center',behavior:'instant'}))
   await expect(action).toHaveCSS('opacity','1')
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('/')
   await expect(action).toHaveCSS('opacity','1')
+})
+
+test('empty showroom gives customers a next step',async({page})=>{
+  await page.route('**/api/catalogue',async route=>{
+    const response=await route.fetch()
+    await route.fulfill({response,json:{...await response.json(),vehicles:[]}})
+  })
+  await page.goto('/showroom')
+  const showroom=page.getByRole('region',{name:'Showroom vehicles'})
+  await expect(showroom.getByRole('heading',{name:'No vehicles are listed right now'})).toBeVisible()
+  await expect(showroom.getByRole('link',{name:'Contact Santa Motors'})).toHaveAttribute('href','/contact')
+  await expect(showroom.getByRole('combobox')).toHaveCount(0)
 })
 
 test('about, contact, carousel and sign-in portal work from public navigation',async({page,request})=>{
@@ -242,6 +255,7 @@ test('about, contact, carousel and sign-in portal work from public navigation',a
   await nav.getByRole('link',{name:'About'}).click()
   await expect(page.getByRole('heading',{name:'About us',exact:true})).toBeVisible()
   await expect(page.getByRole('heading',{name:'How buying works'})).toBeVisible()
+  await expect(page.locator('main .social-links')).toHaveCount(0)
   await nav.getByRole('link',{name:'Contact'}).click()
   await expect(page.getByRole('heading',{name:'Contact us',exact:true})).toBeVisible()
   await expect(page.getByRole('heading',{name:'Visit Santa Motors'})).toBeVisible()
@@ -251,6 +265,13 @@ test('about, contact, carousel and sign-in portal work from public navigation',a
   await expect(contact.getByRole('link',{name:'santamotors1@gmail.com'})).toBeVisible()
   await expect(contact.locator('iframe.santa-map')).toBeVisible()
   await expect(page.getByRole('link',{name:'Chat with SANTA MOTORS on WhatsApp'})).toBeVisible()
+  const footer=page.getByRole('contentinfo')
+  const footerContact=footer.locator('.footer-contact')
+  await expect(footerContact.getByText('Mogoditshane Road, Gaborone, Botswana')).toBeVisible()
+  await expect(footerContact.getByText('+267 74 244 840')).toBeVisible()
+  await expect(footer.locator('a[href^="tel:"]')).toHaveCount(0)
+  await expect(footerContact.getByRole('link',{name:'santamotors1@gmail.com'})).toBeVisible()
+  await expect(footer.locator('.footer-brand')).toContainText('Find your next drive.')
   await contact.getByLabel('Full name').fill('Contact Browser')
   await contact.getByLabel('Email',{exact:true}).fill('contact-tester@example.com')
   await contact.getByLabel('Message',{exact:true}).fill('I would like to arrange a visit.')
@@ -270,12 +291,15 @@ test('hero and card galleries autoplay with distinct images and reduced-motion s
   const first=await gallery.locator('.gallery-current').getAttribute('src')
   await expect(gallery.locator('.gallery-current')).not.toHaveAttribute('src',first,{timeout:9500})
   await expect(gallery.getByRole('button')).toHaveCount(0)
-  const images=new Set(await gallery.locator('img').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('src'))))
+  const homeImages=await page.locator('.motor-hero .auto-gallery img, .santa-service-card img').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('src')))
+  const images=new Set(homeImages)
+  expect(images.size).toBe(homeImages.length)
   for(const route of ['showroom','about','contact']){
     await page.goto('/'+route)
     const slides=page.locator('.page-hero .auto-gallery img')
     await expect(slides).toHaveCount(2)
-    for(const image of await slides.evaluateAll(nodes=>nodes.map(node=>node.getAttribute('src')))){
+    const editorial=page.locator('.page-hero .auto-gallery img, .santa-about > img, .santa-listing-intro img')
+    for(const image of await editorial.evaluateAll(nodes=>nodes.map(node=>node.getAttribute('src')))){
       expect(images.has(image)).toBe(false)
       images.add(image)
     }
