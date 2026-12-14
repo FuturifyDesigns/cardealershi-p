@@ -23,8 +23,8 @@ export function display(data,info,item,key){
 }
 export function DataTable({columns,rows,render=(row,key)=>row[key]??'—',action}){
   if(!rows.length)return <p className="empty-row">No records to display.</p>
-  return <div className="table-scroll"><table><thead><tr>{columns.map(([key,label])=><th key={key}>{label}</th>)}{action&&<th>Actions</th>}</tr></thead><tbody>
-    {rows.map((row,index)=><tr key={row.id??index}>{columns.map(([key])=><td key={key} data-label={columns.find(([name])=>name===key)?.[1]}>{render(row,key)}</td>)}{action&&<td>{action(row)}</td>}</tr>)}
+  return <div className="table-scroll"><table role="table"><thead role="rowgroup"><tr role="row">{columns.map(([key,label])=><th key={key} scope="col" role="columnheader">{label}</th>)}{action&&<th scope="col" role="columnheader">Actions</th>}</tr></thead><tbody role="rowgroup">
+    {rows.map((row,index)=><tr key={row.id??index} role="row">{columns.map(([key,label])=><td key={key} role="cell"><span className="table-label" aria-hidden="true">{label}</span><div>{render(row,key)}</div></td>)}{action&&<td className="table-actions" role="cell">{action(row)}</td>}</tr>)}
   </tbody></table></div>
 }
 function Document({type,id,children,wordEnabled}){

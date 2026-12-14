@@ -1,5 +1,5 @@
 import React, {useEffect,useRef,useState} from 'react'
-import { ArrowLeft,ArrowRight,ArrowUpRight,Bell,CalendarClock,CarFront,ClipboardList,FileText,Gauge,LayoutDashboard,LogOut,Menu,Plus,Search,Settings,ShieldCheck,Users,Wallet } from 'lucide-react'
+import { ArrowLeft,ArrowRight,ArrowUpRight,Bell,CalendarClock,CarFront,ClipboardList,FileText,Gauge,LayoutDashboard,LogOut,Menu,Plus,Search,Settings,ShieldCheck,Users,Wallet,X } from 'lucide-react'
 import { api,backend,pula,title,watchUpdates } from './api'
 import { useSupabase } from './supabase'
 import { hrefFor, onRouteChange, staffSection } from './routes'
@@ -31,11 +31,26 @@ function StaffApp({brand}) {
   const [search,setSearch]=useState('')
   const [pending,setPending]=useState(false)
   const [showPassword,setShowPassword]=useState(false)
+  const menuButton=useRef(null)
+  const drawerCloseButton=useRef(null)
   const requestVersion=useRef(0)
   const canSync=Boolean(staff&&!staff.must_change_password)
   const staffId=staff?.id
   const staffRole=staff?.role
   const staffPolls=staff?.pollUpdates
+  function closeDrawer(){
+    setDrawer(false)
+    menuButton.current?.focus()
+  }
+  useEffect(()=>{
+    if(!drawer)return
+    drawerCloseButton.current?.focus()
+    const closeOnEscape=event=>{
+      if(event.key==='Escape')closeDrawer()
+    }
+    window.addEventListener('keydown',closeOnEscape)
+    return ()=>window.removeEventListener('keydown',closeOnEscape)
+  },[drawer])
   function clearWorkspace(){
     requestVersion.current++
     setStaff(null);setData(null);setEditor(null);setReminders([])
@@ -124,11 +139,14 @@ function StaffApp({brand}) {
   async function changed(message='Changes saved'){await refresh();setEditor(null);setToast(message)}
   const workspaceBrand=data.brand||{name:'SANTA MOTORS',location:'',email:'',phone:'',logo:'/santa-motors-logo.png'}
   return <div className="staff-app">
-    <aside className={'staff-sidebar '+(drawer?'open':'')}><Brand brand={workspaceBrand} light/><nav aria-label="Staff navigation">
+    <aside id="staff-sidebar" className={'staff-sidebar '+(drawer?'open':'')}>
+      <Brand brand={workspaceBrand} light/>
+      <button ref={drawerCloseButton} type="button" className="icon-button staff-drawer-close" aria-label="Close staff navigation" onClick={closeDrawer}><X size={20}/></button>
+      <nav aria-label="Staff navigation">
       {tabs.map(([key,label,Icon])=><a href={hrefFor('/admin/'+key)} key={key} aria-current={active===key?'page':undefined}><Icon size={17}/><span>{label}</span>{key==='reminders'&&reminders.length>0&&<b>{reminders.length}</b>}</a>)}
     </nav><a className="showroom-link" href={hrefFor('/')}>Public showroom <ArrowUpRight size={15}/></a></aside>
-    {drawer&&<button className="drawer-layer" aria-label="Close navigation" onClick={()=>setDrawer(false)}/>}
-    <div className="staff-content"><header className="staff-header"><button className="icon-button staff-menu" aria-label="Open staff navigation" onClick={()=>setDrawer(true)}><Menu/></button>
+    {drawer&&<button type="button" tabIndex={-1} className="drawer-layer" aria-label="Close navigation" onClick={closeDrawer}/>}
+    <div className="staff-content"><header className="staff-header"><button ref={menuButton} type="button" className="icon-button staff-menu" aria-label="Open staff navigation" aria-expanded={drawer} aria-controls="staff-sidebar" onClick={()=>setDrawer(true)}><Menu/></button>
       <span>Dealership workspace</span><div className="staff-identity"><span>{staff.name}<small>{roles[staff.role]}</small></span><button className="icon-button" aria-label="Sign out" onClick={logout}><LogOut size={19}/></button></div>
     </header><main className="staff-main"><div className="staff-title"><div><h1>{label}</h1>{active==='overview'&&<p>Welcome, {staff.name}.</p>}</div>
       {canAdd&&rows.length>0&&<button className="button dark" onClick={()=>open(table,null)}><Plus size={17}/> Add {info.noun}</button>}

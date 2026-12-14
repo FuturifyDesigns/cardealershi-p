@@ -90,11 +90,6 @@
 .guided-empty h2{margin:0 0 8px}
 .guided-empty p{margin:0 0 18px;color:#475569}
 .reminder-panel time[data-overdue=true]{font-weight:700;color:#9b2336}
-@media(max-width:640px){
-  .staff-main .table-scroll{overflow-x:auto}
-  .staff-main .table-scroll th,.staff-main .table-scroll td{white-space:normal;min-width:82px}
-  .staff-main .table-scroll td:last-child button{min-height:40px}
-}
 .santa-contact{display:grid;grid-template-columns:1fr 1.05fr;gap:22px;margin-top:34px}
 .santa-contact-info,.santa-contact-form,.santa-listing-intro{background:#171c24;border:1px solid var(--santa-line);border-radius:6px}
 .santa-contact-info,.santa-contact-form{padding:clamp(20px,3vw,36px)}

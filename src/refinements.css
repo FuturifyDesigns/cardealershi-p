@@ -42,14 +42,16 @@
 
 /* Staff workspace */
 .login-page,.staff-app{--ink:#172032;--muted:#516073;--line:#d4dce7;--paper:#eef1f6;--radius:9px;color:var(--ink);background:#edf1f5}
-.login-visual{isolation:isolate;position:relative;background:#151c26}
+.login-visual{isolation:isolate;position:relative;gap:32px;min-width:0;background:#151c26}
 .login-visual::before{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#111823f0,#11182338);pointer-events:none}
 .login-visual>.brand,.login-visual>div:not(.auto-gallery){position:relative}
-.login-visual h1{font-size:clamp(38px,5.2vw,65px);letter-spacing:-.055em;margin:0}
-.login-visual p{color:#d4deeb}
+.login-visual>.brand{width:min(100%,420px)}
+.login-visual .brand img.brand-logo{display:block;width:100%;height:clamp(118px,11vw,185px);max-width:none;padding:0;object-position:left center}
+.login-visual h1{font-size:clamp(38px,4.5vw,64px);font-weight:750;line-height:1.08;letter-spacing:.012em;margin:0}
+.login-visual p{color:#d4deeb;line-height:1.55;margin:10px 0 0}
 .login-content{background:radial-gradient(ellipse at 25% 15%,#d9e2eb,#f4f7fa 72%)}
 .login-content form{padding:clamp(18px,3vw,34px);margin-inline:auto;width:min(420px,100%);background:#ffffffc6;border:1px solid #a8b9cd5c;border-radius:16px;box-shadow:0 18px 60px #2234471b}
-.login-content h2{font-size:clamp(28px,4vw,42px);margin-bottom:8px;letter-spacing:-.045em}
+.login-content h2{font-size:clamp(28px,4vw,42px);margin-bottom:8px;letter-spacing:0}
 .login-content .back-link,.staff-app .text-button{color:#32465d}
 .password-control{position:relative;display:block}
 .password-control input{padding-right:71px}
@@ -74,6 +76,11 @@
 .record-dialog input[aria-invalid=true]{border-color:#a64554}
 .record-dialog .dialog-inner>h2{margin-bottom:16px}
 .staff-app td{overflow-wrap:anywhere}
+.staff-title,.staff-identity{min-width:0}
+.staff-title>div,.staff-identity>span{min-width:0;overflow-wrap:anywhere}
+.staff-identity .icon-button{flex:none}
+.staff-app :is(h1,h2,h3),.record-dialog :is(h2,h3){letter-spacing:normal;line-height:1.18}
+.staff-drawer-close,.table-label{display:none}
 @media(min-width:741px) and (prefers-reduced-motion:no-preference){.motor-public .vehicle-card{transition:transform .28s ease,box-shadow .28s ease,border-color .28s ease}.motor-public .vehicle-card:hover{transform:translateY(-4px)}}
 @media(max-width:740px){
   .motor-public .shell{width:calc(100% - 32px)}
@@ -89,13 +96,52 @@
   .motor-public .motor-hero .auto-gallery .gallery-current{transform:scale(1.2)}
   .motor-public .page-hero{min-height:218px;padding:50px 0 27px}
   .motor-public .catalogue{padding-block:35px 44px;scroll-margin-top:58px}
-  .login-visual{min-height:212px}
-  .login-content form{margin-top:9px}
+  .login-page{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
+  .login-visual{gap:16px;padding:18px clamp(16px,5vw,32px) 24px}
+  .login-visual>.brand{width:min(100%,300px)}
+  .login-visual .brand img.brand-logo{height:clamp(92px,27vw,132px)}
+  .login-visual h1{font-size:clamp(29px,7.5vw,44px)}
+  .login-visual p{font-size:14px}
+  .login-content{padding:18px clamp(12px,4.5vw,30px) 26px;gap:14px;grid-template-rows:auto;align-content:start;min-width:0}
+  .login-content form{align-self:start}
   .staff-app .staff-header{z-index:3;position:sticky;top:0}
   .staff-app .staff-header>span{display:none}
   .staff-app .staff-identity{margin-left:auto}
-  .record-dialog .dialog-inner{padding:18px}
+  .staff-app .staff-sidebar{width:min(310px,calc(100vw - 42px));padding:12px;overscroll-behavior:contain}
+  .staff-app .staff-sidebar>.brand{margin:2px 42px 10px 4px}
+  .staff-app .staff-sidebar .brand-logo{max-width:100%}
+  .staff-app .staff-sidebar :is(nav a,.showroom-link){min-height:44px}
+  .staff-app .staff-drawer-close{display:grid;position:absolute;inset:8px 8px auto auto;color:#eef4fa}
+  .staff-app :is(.staff-header .icon-button,.staff-sidebar .icon-button),.record-dialog .close-dialog{width:44px;height:44px}
+  .staff-app .staff-title{align-items:flex-start;flex-wrap:wrap}
+  .staff-app .staff-title .button,.record-dialog :is(.button,.text-button){min-height:44px}
+  .record-dialog{max-height:calc(100dvh - 20px)}
+  .record-dialog .dialog-inner{padding:16px}
+  .record-dialog .dialog-inner>h2{padding-right:44px}
+  .staff-app :is(.record-fields,.report-filters) label,.record-dialog .record-fields label{min-width:0}
   :is(.motor-public,.login-page,.staff-app,.record-dialog) :is(input,textarea,select){font-size:16px}
+}
+@media(max-width:640px){
+  :is(.staff-main,.record-dialog) .table-scroll{overflow:visible}
+  :is(.staff-main,.record-dialog) .table-scroll :is(table,tbody,tr){display:grid;min-width:0}
+  :is(.staff-main,.record-dialog) .table-scroll thead{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  :is(.staff-main,.record-dialog) .table-scroll tbody{gap:10px}
+  :is(.staff-main,.record-dialog) .table-scroll tbody tr{padding:8px 10px;background:#f7f9fc;border:1px solid #d4dce7;border-radius:8px}
+  :is(.staff-main,.record-dialog) .table-scroll td{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:start;gap:8px;min-width:0;max-width:none;padding:6px 0;border-bottom:1px solid #e4e9f0;white-space:normal}
+  :is(.staff-main,.record-dialog) .table-scroll .table-label{display:block;font-size:12px;color:#415570;font-weight:700}
+  :is(.staff-main,.record-dialog) .table-scroll td>div{min-width:0;overflow-wrap:anywhere}
+  :is(.staff-main,.record-dialog) .table-scroll td:last-child{border-bottom:0}
+  :is(.staff-main,.record-dialog) .table-scroll .table-actions{grid-template-columns:minmax(0,1fr)}
+  :is(.staff-main,.record-dialog) .table-scroll .table-actions:empty{display:none}
+  :is(.staff-main,.record-dialog) .table-scroll .table-actions button{justify-self:start;min-height:44px}
+  .staff-app .reminder-panel>a{grid-template-columns:18px minmax(0,1fr) auto}
+  .staff-app .reminder-panel>a>svg:last-child{display:none}
+  .record-dialog .balances{grid-template-columns:repeat(auto-fit,minmax(min(100%,98px),1fr))}
+}
+@media(max-width:380px){
+  .staff-app .staff-main{padding:12px}
+  .staff-app .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .staff-app .metric{padding:10px;overflow-wrap:anywhere}
 }
 @media(pointer:coarse){
   *,*::before,*::after{-webkit-tap-highlight-color:transparent}
