@@ -1,6 +1,6 @@
 # Santa Motors staff walkthrough
 
-Open the staff portal at https://futurifydesigns.github.io/cardealershi-p/admin/. Each staff member signs in with their own assigned email. New accounts must replace their temporary password before opening the workspace.
+Open the staff portal at https://futurifydesigns.github.io/cardealershi-p/admin/. Each staff member signs in with their own assigned email. On the password reminder screen, choose **Set password** or **Skip for now**. Skipping applies to that sign-in. The reminder returns on future sign-ins until the temporary password is changed.
 
 ## Buyer enquiry to payment
 

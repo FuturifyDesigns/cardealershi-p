@@ -27,7 +27,10 @@ export async function identifyStaff(req: Request) {
 
 export async function requireStaff(req: Request, roles?: string[]) {
   const { staff, admin, userClient } = await identifyStaff(req);
-  if (staff.must_change_password) throw httpError("Change your temporary password before opening the workspace", 403);
+  if (staff.must_change_password) {
+    const { data, error } = await userClient.rpc("temporary_password_deferred");
+    if (error || data !== true) throw httpError("Change your temporary password or skip for this sign-in", 403);
+  }
   if (roles && !roles.includes(staff.role)) throw httpError("Your role cannot access this", 403);
   return { staff, admin, userClient };
 }

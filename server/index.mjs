@@ -76,8 +76,12 @@ function findSession(req) {
 }
 function loginRequired(req,res,next) {
   req.session = findSession(req)
-  req.staff = req.session && one('SELECT s.id,s.email,s.name,s.role,s.active FROM sessions a JOIN staff s ON s.id=a.staff_id WHERE a.token=? AND a.expires>? AND s.active=1',req.session,Date.now())
+  req.staff = req.session && one('SELECT s.id,s.email,s.name,s.role,s.active,s.must_change_password,a.password_deferred FROM sessions a JOIN staff s ON s.id=a.staff_id WHERE a.token=? AND a.expires>? AND s.active=1',req.session,Date.now())
   assert(req.staff,'Sign in to continue',401)
+  next()
+}
+function requireWorkspace(req,res,next){
+  assert(!req.staff.must_change_password || req.staff.password_deferred,'Change your temporary password or skip for this sign-in',403)
   next()
 }
 const allow = (...accepted) => (req,res,next) => {
@@ -135,14 +139,14 @@ app.get('/api/media/:filename',(req,res) => {
     res.type(types[filename.split('.').at(-1)]).sendFile(join(uploads,filename))
   }
   if (listed) return send()
-  return loginRequired(req,res,() => {
+  return loginRequired(req,res,() => requireWorkspace(req,res,() => {
     const records = visible('leads',req.staff).filter(() => req.staff.role !== 'accountant')
     const accessible = ['owner','manager'].includes(req.staff.role) ||
       records.some(record => JSON.parse(record.photos).includes(url)) ||
       visible('vehicles',req.staff).some(record => JSON.parse(record.photos).includes(url))
     assert(accessible,'Image not found',404)
     send()
-  })
+  }))
 })
 app.post('/api/requests',limiter(12,60*60*1000),upload.array('files',8),(req,res) => {
   const input = req.body ?? {}
@@ -175,11 +179,10 @@ app.post('/api/login',limiter(12,15*60*1000),(req,res) => {
   insert('sessions',{token:digest(token),staff_id:user.id,expires:Date.now()+8*60*60*1000})
   audit(user,'sign in','staff',user.id)
   res.cookie('dealer_session',token,{...cookie,maxAge:8*60*60*1000})
-  res.json({id:user.id,email:user.email,name:user.name,role:user.role,pollUpdates})
+  res.json({id:user.id,email:user.email,name:user.name,role:user.role,must_change_password:user.must_change_password,password_deferred:false,pollUpdates})
 })
 
 app.use('/api/staff',loginRequired)
-app.get('/api/staff/updates',(req,res) => waitForUpdate(updates.staff,req,res))
 app.get('/api/staff/me',(req,res) => res.json({...req.staff,pollUpdates}))
 app.post('/api/staff/logout',(req,res) => {
   run('DELETE FROM sessions WHERE token=?',req.session)
@@ -188,15 +191,26 @@ app.post('/api/staff/logout',(req,res) => {
 app.post('/api/staff/password',limiter(12,60*60*1000),(req,res) => {
   const {current,password} = req.body
   assert(typeof current === 'string' && current.length <= 200 && verifyPassword(current,one('SELECT password FROM staff WHERE id=?',req.staff.id).password),'Current password is incorrect',403)
-  assert(typeof password === 'string' && password.length >= 12 && password.length <= 200,'Use a password of 12 to 200 characters')
+  assert(typeof password === 'string' && password.length >= 16 && password.length <= 72,'Use a password of 16 to 72 characters')
+  assert(password !== current,'Choose a new password different from your current one')
+  const temporary=Boolean(req.staff.must_change_password)
   transaction(() => {
-    update('staff',req.staff.id,{password:hashPassword(password)})
-    run('DELETE FROM sessions WHERE staff_id=? AND token<>?',req.staff.id,req.session)
+    update('staff',req.staff.id,{password:hashPassword(password),must_change_password:0})
+    if(temporary)run('DELETE FROM sessions WHERE staff_id=?',req.staff.id)
+    else run('DELETE FROM sessions WHERE staff_id=? AND token<>?',req.staff.id,req.session)
     audit(req.staff,'password changed','staff',req.staff.id)
   })
+  if(temporary)res.clearCookie('dealer_session',cookie)
   event('change')
-  res.json({ok:true})
+  res.json({ok:true,temporary})
 })
+app.post('/api/staff/password/defer',(req,res) => {
+  assert(req.staff.must_change_password,'No temporary password is set',403)
+  run('UPDATE sessions SET password_deferred=1 WHERE token=?',req.session)
+  res.json({...req.staff,password_deferred:true,pollUpdates})
+})
+app.use('/api/staff',requireWorkspace)
+app.get('/api/staff/updates',(req,res) => waitForUpdate(updates.staff,req,res))
 app.get('/api/staff/team',(req,res) => {
   res.json(req.staff.role === 'manager' ? listStaff() : all('SELECT id,name,role FROM staff WHERE active=1 ORDER BY name'))
 })
@@ -206,7 +220,7 @@ app.post('/api/staff/team',allow('manager'),(req,res) => {
   assert(typeof name === 'string' && name.trim() && name.length<=140 && address,'Enter a name and valid email')
   assert(typeof password === 'string' && password.length >= 12 && password.length <= 200,'Use a password of 12 to 200 characters')
   const id = transaction(() => {
-    const saved = insert('staff',{name:name.trim(),email:address,role:choice(...managedRoles)(role),password:hashPassword(password)})
+    const saved = insert('staff',{name:name.trim(),email:address,role:choice(...managedRoles)(role),password:hashPassword(password),must_change_password:1})
     audit(req.staff,'create','staff',saved,role)
     return saved
   })

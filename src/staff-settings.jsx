@@ -83,7 +83,7 @@ export function Team({data,refresh}){
   </form></>
 }
 const brandFields=['name','location','email','phone','whatsapp','hours','map_location','company_line']
-export function SettingsForm({staff,data,refresh}){
+export function SettingsForm({staff,data,refresh,signedOut}){
   const [status,setStatus]=useState({})
   const [busy,setBusy]=useState(false)
   const [brandDraft,setBrandDraft]=useState({})
@@ -106,7 +106,8 @@ export function SettingsForm({staff,data,refresh}){
         await refresh()
         setBrandDraft({})
       }else{
-        await api('/staff/password',{method:'POST',body:Object.fromEntries(input)})
+        const result=await api('/staff/password',{method:'POST',body:Object.fromEntries(input)})
+        if(result.temporary){signedOut();return}
         form.reset()
       }
       setStatus({message:type==='brand'?'Branding saved.':'Password changed.'})

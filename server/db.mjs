@@ -21,6 +21,12 @@ const vehicleColumns = new Set(all('PRAGMA table_info(vehicles)').map(column=>co
 for(const field of ['body_type','drivetrain','service_history']){
   if(!vehicleColumns.has(field))db.exec('ALTER TABLE vehicles ADD COLUMN '+field+' TEXT')
 }
+if(!all('PRAGMA table_info(staff)').some(column=>column.name==='must_change_password')){
+  db.exec('ALTER TABLE staff ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0 CHECK(must_change_password IN (0,1))')
+}
+if(!all('PRAGMA table_info(sessions)').some(column=>column.name==='password_deferred')){
+  db.exec('ALTER TABLE sessions ADD COLUMN password_deferred INTEGER NOT NULL DEFAULT 0 CHECK(password_deferred IN (0,1))')
+}
 export const digest = value => createHash('sha256').update(value).digest('hex')
 export const random = () => randomBytes(32).toString('hex')
 

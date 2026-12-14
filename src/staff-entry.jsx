@@ -35,7 +35,7 @@ export function EmptyModule({active,canAdd,onAdd,data,role}){
   </section>
 }
 
-export function FirstPassword({brand,done}){
+export function FirstPassword({brand,done,deferred}){
   const [pending,setPending]=useState(false)
   const [error,setError]=useState('')
   async function change(event){
@@ -47,14 +47,22 @@ export function FirstPassword({brand,done}){
     catch(failure){setError(failure.message)}
     finally{setPending(false)}
   }
+  async function skip(){
+    setPending(true);setError('')
+    try{deferred(await api('/staff/password/defer',{method:'POST'}))}
+    catch(failure){setError(failure.message)}
+    finally{setPending(false)}
+  }
   return <main className="login-page">
     <div className="login-visual"><HeroGallery section="staff" priority/><Brand brand={brand} light/><div><h1>Dealership staff portal</h1></div></div>
     <div className="login-content"><form onSubmit={change}>
       <h2>Set your staff password</h2><p>Replace your temporary password, then sign in again.</p>
+      <p className="field-hint">If you skip for now, this reminder will appear each time you sign in until you change your password.</p>
       <label>Temporary password<input type="password" name="current" autoComplete="current-password" required/></label>
       <label>New password<input type="password" name="password" minLength="16" maxLength="72" autoComplete="new-password" required/></label>
       <label>Confirm new password<input type="password" name="confirm" minLength="16" maxLength="72" autoComplete="new-password" required/></label>
       <Notice error>{error}</Notice><button className="button dark" disabled={pending}>{pending?'Saving.':'Set password'}</button>
+      <button type="button" className="button outline" disabled={pending} onClick={skip}>Skip for now</button>
       <button type="button" className="button outline" disabled={pending} onClick={async()=>{try{await api('/staff/logout',{method:'POST'});done()}catch(failure){setError(failure.message)}}}>Sign out</button>
     </form></div>
   </main>

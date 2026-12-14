@@ -21,7 +21,7 @@ Open [the showroom](http://127.0.0.1:4173/) or the staff portal at [http://127.0
 
 There is no separate Sell Your Car page. Public visitors submit a car from Showroom → Submit a vehicle. Owner or Manager opens Showroom submissions, reviews the private photos, enters listing details, and chooses Approve & publish. The vehicle appears in the public showroom immediately over the live catalogue feed. Owner or Manager also have full showroom CRUD under Staff → Showroom (add, edit, hide/status changes, and delete when the vehicle is not reserved or sold). Photos must be uploaded as image files; image URLs/links are rejected. Live updates use server-sent events, with a slow fallback poll only if the live connection drops, to stay within free-plan bandwidth limits.
 
-In Staff accounts, Managers create Accountant and Salesperson accounts, assign either role, and disable access. Owner and Manager credentials are provisioned by the deployment operator. Hosted staff replace their temporary password at first sign-in.
+In Staff accounts, Managers create Accountant and Salesperson accounts, assign either role, and disable access. Owner and Manager credentials are provisioned by the deployment operator. Staff with temporary passwords can change them or skip for the current sign-in. The reminder returns on later sign-ins until they change their password.
 
 ## Dealership workflow
 

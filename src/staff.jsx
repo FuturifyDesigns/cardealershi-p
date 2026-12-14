@@ -34,7 +34,8 @@ function StaffApp({brand}) {
   const menuButton=useRef(null)
   const drawerCloseButton=useRef(null)
   const requestVersion=useRef(0)
-  const canSync=Boolean(staff&&!staff.must_change_password)
+  const needsPassword=staff?.must_change_password&&!staff.password_deferred
+  const canSync=Boolean(staff&&!needsPassword)
   const staffId=staff?.id
   const staffRole=staff?.role
   const staffPolls=staff?.pollUpdates
@@ -118,7 +119,7 @@ function StaffApp({brand}) {
     <label htmlFor="staff-password">Password</label><div className="password-control"><input id="staff-password" type={showPassword?'text':'password'} name="password" autoComplete="current-password" maxLength="200" required/><button type="button" aria-label={showPassword?'Hide password':'Show password'} aria-pressed={showPassword} onClick={()=>setShowPassword(!showPassword)}>{showPassword?'Hide':'Show'}</button></div>
     <Notice error>{error}</Notice><button className="button dark" disabled={pending}>{pending?'Signing in…':'Sign in'} <ArrowRight size={17}/></button></form></div>
   </main>
-  if(staff.must_change_password)return <FirstPassword brand={brand} done={()=>{setStaff(null);setData(null);setError('')}}/>
+  if(needsPassword)return <FirstPassword brand={brand} deferred={setStaff} done={()=>{clearWorkspace();setError('')}}/>
   if(!data)return <main className="waiting"><Notice error>{error}</Notice>{error?<button className="button dark" onClick={()=>refresh().catch(handle)}>Retry</button>:'Loading dealership workspace…'}</main>
   const tabs=[
     ['overview','Overview',LayoutDashboard],
@@ -159,7 +160,7 @@ function StaffApp({brand}) {
     {active==='reports'&&<Reports data={data}/>}
     {active==='audit'&&<Audit data={data}/>}
     {active==='team'&&<Team data={data} refresh={refresh}/>}
-    {active==='settings'&&<SettingsForm staff={staff} data={data} refresh={refresh}/>}
+    {active==='settings'&&<SettingsForm staff={staff} data={data} refresh={refresh} signedOut={clearWorkspace}/>}
     {info&&rows.length===0&&<EmptyModule active={active} canAdd={canAdd} onAdd={()=>open(table,null)} data={data} role={staff.role}/>}
     {info&&rows.length>0&&<div className="staff-panel">
       <label className="table-search"><Search size={17}/><input aria-label={'Search '+label.toLowerCase()} placeholder={'Search '+label.toLowerCase()} value={search} onChange={event=>setSearch(event.target.value)}/></label>

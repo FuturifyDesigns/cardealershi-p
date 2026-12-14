@@ -20,7 +20,13 @@ async function currentStaff() {
   const { data, error: staffError } = await supabase.from('staff').select('id,email,name,role,active,must_change_password').eq('auth_user_id', user.id).eq('active', true).maybeSingle()
   if (staffError) fail(staffError.message, 500)
   if (!data) fail('Sign in required', 401)
-  return { ...data, pollUpdates: true }
+  let password_deferred=false
+  if(data.must_change_password){
+    const { data: deferred, error } = await supabase.rpc('temporary_password_deferred')
+    if(error)fail('Unable to check the password reminder',500)
+    password_deferred=deferred===true
+  }
+  return { ...data, password_deferred, pollUpdates: true }
 }
 
 async function brandSettings(client = supabase) {
@@ -266,7 +272,7 @@ async function changePassword(body) {
   const result=await response.json().catch(()=>({}))
   if(!response.ok) fail(result.error||'Unable to change your password',response.status)
   if(result.temporary) await supabase.auth.signOut({scope:'local'})
-  return { ok: true }
+  return { ok: true, temporary: result.temporary }
 }
 
 async function teamUpdate(route, body) {
@@ -369,6 +375,11 @@ export async function supabaseApi(path, options = {}) {
   if (path === '/staff/photos' && method === 'POST') return uploadStaffPhotos(body)
   if (path === '/staff/brand' && method === 'PUT') return updateBrand(body)
   if (path === '/staff/password' && method === 'POST') return changePassword(body)
+  if (path === '/staff/password/defer' && method === 'POST') {
+    const { error } = await supabase.rpc('defer_temporary_password')
+    if (error) fail('Unable to skip the password reminder for this sign-in',403)
+    return currentStaff()
+  }
   if (path === '/staff/team' && method === 'POST') return createTeam(body)
   if (path === '/staff/audit' && method === 'GET') return auditLog()
   if (path.startsWith('/staff/reports')) return reports(path)
