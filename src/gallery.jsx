@@ -4,8 +4,8 @@ import {asset} from './api'
 export const heroImages={
   home:['/santa/yard-home.jpg','/santa/yard-home-alt.jpg'],
   showroom:['/santa/yard-showroom.jpg','/santa/yard-showroom-alt.jpg'],
-  about:['/santa/yard-handover.jpg','/santa/yard-about-alt.jpg'],
-  contact:['/santa/contact.jpg','/santa/contact-team.jpg'],
+  about:['/santa/about-hero-workshop.jpg','/santa/about-hero-team.jpg'],
+  contact:['/santa/contact-hero-welcome.jpg','/santa/contact-hero-arrival.jpg'],
   staff:['/santa/yard-staff.jpg','/santa/yard-staff-alt.jpg'],
 }
 

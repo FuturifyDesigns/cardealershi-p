@@ -9,7 +9,7 @@ import { api, asset, backend, distance, pula, title, vehicleName, watchUpdates }
 import { useSupabase } from './supabase'
 import { currentRoute, hrefFor, isAdminRoute, onRouteChange } from './routes'
 import { publicSettings } from './sample'
-import { About, ContactPage, Footer, Hero, HomeIntro, PageHero, WhatsAppFloat, listingLink, showroomLink } from './showroom'
+import { About, ContactPage, Footer, Hero, HomeIntro, PageHero, WhatsAppFloat, listingLink, showroomLink, whatsappLink } from './showroom'
 import './style.css'
 import './showroom.css'
 import { AutoGallery } from './gallery'
@@ -109,22 +109,20 @@ function App() {
           ...fade, opacity: .78, stagger: .09,
           scrollTrigger: { trigger: '.santa-services-intro', start: 'top 90%', once: true },
         })
-        content.querySelectorAll('.santa-service-card').forEach((card, index) => {
-          const timeline = gsap.timeline({
-            scrollTrigger: { trigger: card, start: 'top 86%', once: true },
-            delay: mobile ? 0 : index * .10,
-          })
-          timeline.from(card.querySelector('.santa-service-photo img'), {
-            scale: 1.08, opacity: .68, duration: mobile ? .48 : .76, ease: 'power2.out',
-            clearProps: 'opacity,transform',
-          }, 0)
-          timeline.from(card.querySelectorAll('[data-service-reveal]'), {
-            ...fade, opacity: .74, stagger: .08, immediateRender: true,
-          }, .14)
-        })
       } else {
         gsap.from('[data-enter]', { ...fade, duration: mobile ? .38 : .62, stagger: mobile ? .05 : .08 })
       }
+      content.querySelectorAll('[data-scroll-card]').forEach(card => {
+        const timeline = gsap.timeline({
+          scrollTrigger: { trigger: card, start: 'top 90%', end: 'bottom 12%', toggleActions: 'play reverse play reverse' },
+        })
+        timeline.fromTo(card.querySelector('[data-scroll-image]'),
+          { opacity: .24, scale: 1.06 },
+          { opacity: 1, scale: 1, duration: mobile ? .4 : .6, ease: 'power2.out' }, 0)
+        timeline.fromTo(card.querySelectorAll('[data-scroll-item]'),
+          { opacity: .18, y: mobile ? 8 : 14 },
+          { opacity: 1, y: 0, duration: .38, stagger: .075, ease: 'power2.out' }, .09)
+      })
     })
     return () => animations.revert()
   }, [route])
@@ -229,7 +227,7 @@ function VehicleDetail({vehicle,brand,mode,onRequest}) {
     ['Mileage',distance(vehicle.mileage)],['Colour',vehicle.colour],['Body type',vehicle.body_type],['Fuel',vehicle.fuel],
     ['Transmission',vehicle.transmission],['Drivetrain',vehicle.drivetrain],['Condition',title(vehicle.condition)],
   ]
-  const whatsapp = brand.whatsapp && brand.whatsapp+'?'+new URLSearchParams({text:'Hi Santa Motors, I would like to enquire about the '+vehicleName(vehicle)+' ('+stockNumber+').'})
+  const whatsapp = whatsappLink(brand,'Hi Santa Motors, I would like to enquire about the '+vehicleName(vehicle)+' ('+stockNumber+').')
   return <div className="shell detail-page">
     <a className="back-link" href={showroomLink}>Back to showroom <ArrowRight size={15}/></a>
     <div className="detail-layout">

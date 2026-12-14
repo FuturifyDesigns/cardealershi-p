@@ -3,6 +3,7 @@ import { ArrowRight,ArrowUpRight,Clock3,Mail,MapPin,Phone } from 'lucide-react'
 import { asset } from './api'
 import { hrefFor } from './routes'
 import { HeroGallery } from './gallery'
+import { publicSettings } from './sample'
 
 export const showroomLink = hrefFor('/showroom')
 export const listingLink = hrefFor('/contact')+'#list-your-car'
@@ -14,10 +15,10 @@ const services = [
 ]
 
 const aboutPoints = [
-  {title:'Browse available stock',copy:'Check the showroom for current prices, photos and specifications. To sell a car, submit it for valuation or consignment.'},
-  {title:'Inspect and test drive',copy:'Arrange a viewing and ask about condition, available service records and vehicle paperwork.'},
-  {title:'Review a written quote',copy:'Ask for the full price, deposit, balance, fees and payment terms in writing.'},
-  {title:'Complete the handover',copy:'Review the sale documents and keep your payment receipts. Contact the team if you have questions after collection.'},
+  {title:'Browse available stock',copy:'Check the showroom for current prices, photos and specifications. To sell a car, submit it for valuation or consignment.',image:'/santa/about-step-browse.jpg'},
+  {title:'Inspect and test drive',copy:'Arrange a viewing and ask about condition, available service records and vehicle paperwork.',image:'/santa/about-step-view.jpg'},
+  {title:'Review a written quote',copy:'Ask for the full price, deposit, balance, fees and payment terms in writing.',image:'/santa/about-step-quote.jpg'},
+  {title:'Complete the handover',copy:'Review the sale documents and keep your payment receipts. Contact the team if you have questions after collection.',image:'/santa/about-step-handover.jpg'},
 ]
 
 function FacebookIcon() {
@@ -49,9 +50,17 @@ export function SocialLinks({brand,label='Follow SANTA MOTORS'}) {
   </nav>
 }
 
+export function whatsappLink(brand,message='Hi Santa Motors, I’d like to enquire about your vehicles. Could you please help me?'){
+  if(!/^https:\/\/wa\.me\/[1-9]\d{7,14}\/?$/.test(brand.whatsapp || ''))return null
+  const url=new URL(brand.whatsapp)
+  url.searchParams.set('text',message)
+  return url.href
+}
+
 export function WhatsAppFloat({brand}) {
-  if (!brand.whatsapp) return null
-  return <a className="whatsapp-float" href={brand.whatsapp} target="_blank" rel="noopener noreferrer" aria-label="Chat with SANTA MOTORS on WhatsApp">
+  const url=whatsappLink(brand)
+  if (!url) return null
+  return <a className="whatsapp-float" href={url} target="_blank" rel="noopener noreferrer" aria-label="Chat with SANTA MOTORS on WhatsApp">
     <WhatsAppIcon size={29}/>
   </a>
 }
@@ -84,12 +93,12 @@ export function HomeIntro({brand}){
       <h2 id="santa-services-heading">What we do</h2>
       <p className="santa-home-lead">Buy, view or sell a vehicle with {brand.name} in Gaborone.</p>
     </div>
-    <div className="santa-service-grid">{services.map(service=><article className="santa-service-card" key={service.title}>
-      <div className="santa-service-photo"><img src={asset(service.image)} width="764" height="508" alt="" loading="eager" decoding="async"/></div>
+    <div className="santa-service-grid">{services.map(service=><article className="santa-service-card" data-scroll-card key={service.title}>
+      <div className="santa-service-photo"><img data-scroll-image src={asset(service.image)} width="764" height="508" alt="" loading="eager" decoding="async"/></div>
       <div className="santa-service-copy">
-        <h3 data-service-reveal>{service.title}</h3>
-        <p data-service-reveal>{service.description}</p>
-        <a className="text-button" href={service.href} data-service-reveal>{service.action} <ArrowUpRight size={16} aria-hidden="true"/></a>
+        <h3 data-scroll-item>{service.title}</h3>
+        <p data-scroll-item>{service.description}</p>
+        <a className="text-button" href={service.href} data-scroll-item>{service.action} <ArrowUpRight size={16} aria-hidden="true"/></a>
       </div>
     </article>)}</div>
   </section>
@@ -120,7 +129,10 @@ export function About({brand}){
     <section className="shell santa-buying" aria-labelledby="buying-heading">
       <h2 id="buying-heading">How buying works</h2>
       <ol className="santa-about-points">
-        {aboutPoints.map(point=><li key={point.title}><h3>{point.title}</h3><p>{point.copy}</p></li>)}
+        {aboutPoints.map(point=><li data-scroll-card key={point.title}>
+          <div className="santa-about-photo"><img data-scroll-image src={asset(point.image)} width="764" height="508" alt="" loading="eager" decoding="async"/></div>
+          <div className="santa-about-copy"><h3 data-scroll-item>{point.title}</h3><p data-scroll-item>{point.copy}</p></div>
+        </li>)}
       </ol>
     </section>
     <section className="shell santa-about-cta">
@@ -145,7 +157,7 @@ export function ContactPage({brand,form,listingForm}){
         <p className="contact-lead">Contact the team for viewings, sales and consignment enquiries.</p>
         <ContactDetails brand={brand} detailed/>
         <ul className="contact-meta">
-          <li><Clock3 size={19}/><div><strong>Showroom hours</strong><span>{brand.hours || 'Open seven days a week. Contact us to confirm today’s hours.'}</span></div></li>
+          <li><Clock3 size={19}/><div><strong>Showroom hours</strong><span className="santa-hours">{brand.hours || publicSettings.hours}</span></div></li>
         </ul>
         <SocialLinks brand={brand} label="SANTA MOTORS on social media"/>
         <div className="santa-map-wrap">
@@ -182,8 +194,7 @@ export function Footer({brand,brandElement}){
       <div className="footer-nav footer-contact">
         <strong>Get in touch</strong>
         <ContactDetails brand={brand} plainPhone/>
-        <a href={hrefFor('/contact')}>Contact us <ArrowUpRight size={14}/></a>
-        {brand.whatsapp && <a href={brand.whatsapp} target="_blank" rel="noopener noreferrer"><WhatsAppIcon size={15}/> WhatsApp</a>}
+        <p className="santa-hours">{brand.hours || publicSettings.hours}</p>
         <SocialLinks brand={brand}/>
       </div>
     </div>
