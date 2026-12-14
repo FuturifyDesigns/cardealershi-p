@@ -106,25 +106,32 @@ async function workspace() {
       ? ['customers','deals','payments','instalments','suppliers','orders','expenses']
       : ['leads','customers','interactions','deals','payments','instalments','suppliers','orders','expenses']
   const result = {}
-  await Promise.all(tables.map(async table => {
+  const records = Promise.all(tables.map(async table => {
     const { data, error } = await supabase.from(table).select('*').order('id', { ascending: false })
     if (error) fail(error.message,500)
     result[table] = (data || []).map(row => row.photos != null ? { ...row, photos: asPhotos(row.photos) } : row)
   }))
-  const vehicleResponse = await staffOffice('/staff-vehicles')
+  const [vehicleResponse,team,brand,documentFormats] = await Promise.all([
+    staffOffice('/staff-vehicles'),
+    supabase.from('staff').select('id,name,role,email,active').order('name'),
+    brandSettings().then(withBrandDefaults),exportFormats(),records,
+  ])
   if (!vehicleResponse.ok) fail('Unable to load showroom records',vehicleResponse.status)
-  result.vehicles = await vehicleResponse.json()
-  await Promise.all((result.leads||[]).filter(lead=>lead.photos?.length).map(async lead=>{
-    lead.photoLinks = await Promise.all(lead.photos.map(async path=>{
-      if(!path.startsWith('seller-submissions/')) return path
-      const {data}=await supabase.storage.from('seller-submissions').createSignedUrl(path.slice('seller-submissions/'.length),900)
-      return data?.signedUrl || null
-    }))
-  }))
-  const { data: team } = await supabase.from('staff').select('id,name,role,email,active').order('name')
-  result.team = team || []
+  result.vehicles = (await vehicleResponse.json()).map(vehicle=>({...vehicle,photos:asPhotos(vehicle.photos)}))
+  const privatePrefix='seller-submissions/'
+  const privatePaths=[...new Set((result.leads||[]).flatMap(lead=>lead.photos||[]).filter(path=>path.startsWith(privatePrefix)))]
+  if(privatePaths.length){
+    const {data}=await supabase.storage.from('seller-submissions').createSignedUrls(privatePaths.map(path=>path.slice(privatePrefix.length)),900)
+    const links=new Map((data||[]).map(item=>[privatePrefix+item.path,item.signedUrl]))
+    for(const lead of result.leads){
+      if(lead.photos?.length)lead.photoLinks=lead.photos.map(path=>path.startsWith(privatePrefix)?links.get(path)||null:path)
+    }
+  }
+  if(team.error)fail(team.error.message,500)
+  result.team = team.data || []
   result.staff = staff
-  ;[result.brand,result.documentFormats] = await Promise.all([brandSettings().then(withBrandDefaults),exportFormats()])
+  result.brand = brand
+  result.documentFormats = documentFormats
   result.smtpReady = false
   return result
 }
@@ -401,6 +408,7 @@ export function watchSupabase(scope, refresh, onError) {
   const controller = new AbortController()
   const { signal } = controller
   let revision
+  let pushedRevision
   let lastRefresh = 0
   let checking = false
   let queued = false
@@ -410,14 +418,19 @@ export function watchSupabase(scope, refresh, onError) {
     if (checking) { queued = true; return }
     checking = true
     try {
-      const { data, error } = await client.from('dealership_revisions').select('revision')
-        .eq('scope', scope).abortSignal(signal).maybeSingle()
+      let nextRevision=pushedRevision
+      pushedRevision=undefined
+      if(!nextRevision){
+        const { data } = await client.from('dealership_revisions').select('revision')
+          .eq('scope', scope).abortSignal(signal).maybeSingle()
+        nextRevision=data?.revision
+      }
       if (signal.aborted) return
       // Poll the existing view if the revision endpoint is unavailable. A
       // missing staff revision also prompts the workspace to check the login.
-      if (error || !data || data.revision !== revision || Date.now() - lastRefresh >= 60000) {
+      if (!nextRevision || nextRevision !== revision || Date.now() - lastRefresh >= 60000) {
         await refresh()
-        revision = data?.revision
+        revision = nextRevision
         lastRefresh = Date.now()
       }
     } catch (error) {
@@ -431,17 +444,29 @@ export function watchSupabase(scope, refresh, onError) {
   const channel = client.channel('dealership-live-' + scope + '-' + crypto.randomUUID())
     .on('postgres_changes', {
       event: 'UPDATE', schema: 'public', table: 'dealership_revisions', filter: 'scope=eq.' + scope,
-    }, check)
-    .subscribe(status => { if (status === 'SUBSCRIBED') void check() })
+    }, event => {
+      pushedRevision=event.new?.revision
+      void check()
+    })
+  async function subscribe(){
+    if(scope==='staff'){
+      const {data:{session}}=await client.auth.getSession()
+      if(session)await client.realtime.setAuth(session.access_token)
+    }
+    if(!signal.aborted)channel.subscribe(status=>{if(status==='SUBSCRIBED')void check()})
+  }
+  void subscribe().catch(error=>{if(!signal.aborted)onError?.(error)})
   const timer = setInterval(check, 8000)
   document.addEventListener('visibilitychange', check)
   window.addEventListener('online', check)
+  window.addEventListener('focus', check)
   void check()
   return () => {
     controller.abort()
     clearInterval(timer)
     document.removeEventListener('visibilitychange', check)
     window.removeEventListener('online', check)
+    window.removeEventListener('focus', check)
     void client.removeChannel(channel)
   }
 }

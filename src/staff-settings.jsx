@@ -3,7 +3,7 @@ import { Download } from 'lucide-react'
 import { api,backend,pula,title,exportReport } from './api'
 import { useSupabase } from './supabase'
 import { Notice } from './main'
-import { DataTable,relatedLabel } from './staff-record'
+import { DataTable,find,relatedLabel,StaffVehicle,vehicleForLink } from './staff-record'
 import { currency,roles } from './staff-fields'
 
 export function Reports({data}){
@@ -19,7 +19,8 @@ export function Reports({data}){
   return <><div className="staff-panel"><div className="report-filters">
     {[['from','From'],['to','To']].map(([key,label])=><label key={key}>{label}<input type="date" value={filters[key]||''} onChange={event=>setFilters({...filters,[key]:event.target.value})}/></label>)}
     {[['vehicle','Vehicle','vehicles'],['salesperson','Salesperson','team'],['supplier','Supplier','suppliers']].map(([key,label,table])=><label key={key}>{label}<select value={filters[key]||''} onChange={event=>setFilters({...filters,[key]:event.target.value})}><option value="">All</option>{data[table]?.map(item=><option key={item.id} value={item.id}>{relatedLabel(data,table,item)}</option>)}</select></label>)}
-    </div><div className="record-actions">{[['pdf','PDF'],['docx','Word'],['xlsx','Excel']].filter(([format])=>format!=='docx'||data.documentFormats?.includes('docx')).map(([format,label])=>
+    </div>{filters.vehicle&&find(data,'vehicles',filters.vehicle)&&<StaffVehicle vehicle={find(data,'vehicles',filters.vehicle)}/>}
+    <div className="record-actions">{[['pdf','PDF'],['docx','Word'],['xlsx','Excel']].filter(([format])=>format!=='docx'||data.documentFormats?.includes('docx')).map(([format,label])=>
       useSupabase
         ? <button key={format} type="button" className="button outline" onClick={()=>exportReport(format,filters).catch(error=>setError(error.message))}><Download size={16}/> Export {label}</button>
         : <a key={format} className="button outline" download href={backend+'/api/staff/reports?'+query+'&format='+format}><Download size={16}/> Export {label}</a>
@@ -33,7 +34,10 @@ export function Reports({data}){
       ['Stock movements','movement',[['month','Month'],['status','Status'],['count','Changes']]],
       ['Customer enquiries','engagement',[['kind','Request'],['status','Status'],['count','Requests']]],
       ['Customer engagement','interactionActivity',[['month','Month'],['count','Interactions']]],
-    ].map(([label,key,columns])=><section className="staff-panel report-section" key={key}><h2>{label}</h2><DataTable columns={columns} rows={result[key]} render={(item,key)=>currency.has(key)?pula(item[key]):item[key]}/></section>)}</>}
+    ].map(([label,key,columns])=><section className="staff-panel report-section" key={key}><h2>{label}</h2><DataTable columns={columns} rows={result[key]} render={(item,key)=>{
+      const vehicle=key==='vehicle'&&(find(data,'vehicles',item.vehicle_id)||vehicleForLink(data,'deals',item.id))
+      return vehicle?<StaffVehicle vehicle={vehicle}/>:currency.has(key)?pula(item[key]):item[key]
+    }}/></section>)}</>}
   </>
 }
 export function Audit({data}){
@@ -82,6 +86,7 @@ const brandFields=['name','location','email','phone','whatsapp','hours','map_loc
 export function SettingsForm({staff,data,refresh}){
   const [status,setStatus]=useState({})
   const [busy,setBusy]=useState(false)
+  const [brandDraft,setBrandDraft]=useState({})
   async function save(event,type){
     event.preventDefault()
     setStatus({});setBusy(true)
@@ -99,6 +104,7 @@ export function SettingsForm({staff,data,refresh}){
         const body=Object.fromEntries(brandFields.map(key=>[key,input.get(key)]))
         await api('/staff/brand',{method:'PUT',body:{...body,logo:input.get('remove_logo')?'':logo}})
         await refresh()
+        setBrandDraft({})
       }else{
         await api('/staff/password',{method:'POST',body:Object.fromEntries(input)})
         form.reset()
@@ -109,7 +115,7 @@ export function SettingsForm({staff,data,refresh}){
   }
   return <><Notice error>{status.error}</Notice><Notice>{status.message}</Notice>
     {staff.role==='owner'&&<form className="staff-panel settings-form" onSubmit={event=>save(event,'brand')}><h2>Dealership branding</h2><div className="record-fields">
-      {brandFields.map(key=><label key={key}>{title(key)}<input name={key} type={key==='email'?'email':'text'} defaultValue={data.brand[key]} required={key==='name'}/></label>)}
+      {brandFields.map(key=><label key={key}>{title(key)}<input name={key} type={key==='email'?'email':'text'} value={brandDraft[key]??data.brand[key]??''} onChange={event=>setBrandDraft({...brandDraft,[key]:event.target.value})} required={key==='name'}/></label>)}
       <label>Logo<input type="file" name="file" accept="image/png,image/jpeg"/></label>{data.brand.logo&&<label className="check"><input type="checkbox" name="remove_logo"/> Remove current logo</label>}
       </div><button className="button dark" disabled={busy}>Save branding</button><p className="field-hint">Outgoing email {data.smtpReady?'is configured.':'requires a verified sender mailbox and an email provider configured for the hosted app.'}</p>
     </form>}

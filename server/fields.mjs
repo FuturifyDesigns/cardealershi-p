@@ -116,7 +116,7 @@ export function visible(table, staff, id = null) {
   if (staff.role === 'sales' && scope) { conditions.push(scope); args.push(staff.id) }
   if (table === 'leads' && staff.role === 'sales') conditions.push("kind NOT IN ('valuation','consignment')")
   const selection = table === 'vehicles' && staff.role === 'sales'
-    ? 'id,make,model,year,trim,status,price,photos'
+    ? 'id,make,model,year,trim,mileage,condition,colour,status,price,photos'
     : '*'
   return all('SELECT '+selection+' FROM '+table+(conditions.length ? ' WHERE '+conditions.join(' AND ') : '')+' ORDER BY id DESC', ...args)
 }

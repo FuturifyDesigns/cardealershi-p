@@ -6,7 +6,7 @@ import { hrefFor, onRouteChange, staffSection } from './routes'
 import { HeroGallery } from './gallery'
 import { Brand,Notice } from './main'
 import { isSellerRequest,modules,roles } from './staff-fields'
-import { DataTable,display,fieldLabel,RecordDialog } from './staff-record'
+import { DataTable,display,fieldLabel,find,recordCell,RecordDialog,StaffVehicle,vehicleForLink } from './staff-record'
 import { Team,Reports,Audit,SettingsForm } from './staff-settings'
 import { EmptyModule,FirstPassword } from './staff-entry'
 
@@ -133,6 +133,9 @@ function StaffApp({brand}) {
   const sellerQueue=active==='seller-requests'
   const table=sellerQueue?'leads':active
   const info=modules[table]
+  const columns=table==='vehicles'
+    ? [['vehicle','Vehicle'],['status','Status'],['price','Asking price (BWP)']]
+    : info?.columns.map(key=>[key,fieldLabel(key)])
   const rows=(data[table]||[]).filter(item=>sellerQueue ? isSellerRequest(item.kind) : table!=='leads' || !['owner','manager'].includes(staff.role) || !isSellerRequest(item.kind))
   const open=(section,record)=>setEditor({section,record})
   const canAdd=!sellerQueue&&info?.write.includes(staff.role)
@@ -152,7 +155,7 @@ function StaffApp({brand}) {
       {canAdd&&rows.length>0&&<button className="button dark" onClick={()=>open(table,null)}><Plus size={17}/> Add {info.noun}</button>}
     </div><Notice error>{error}</Notice><Notice>{toast}</Notice>
     {active==='overview'&&<Overview data={data} reminders={reminders}/>}
-    {active==='reminders'&&<ReminderList items={reminders}/>}
+    {active==='reminders'&&<ReminderList items={reminders} data={data}/>}
     {active==='reports'&&<Reports data={data}/>}
     {active==='audit'&&<Audit data={data}/>}
     {active==='team'&&<Team data={data} refresh={refresh}/>}
@@ -160,8 +163,8 @@ function StaffApp({brand}) {
     {info&&rows.length===0&&<EmptyModule active={active} canAdd={canAdd} onAdd={()=>open(table,null)} data={data} role={staff.role}/>}
     {info&&rows.length>0&&<div className="staff-panel">
       <label className="table-search"><Search size={17}/><input aria-label={'Search '+label.toLowerCase()} placeholder={'Search '+label.toLowerCase()} value={search} onChange={event=>setSearch(event.target.value)}/></label>
-      <DataTable columns={info.columns.map(key=>[key,fieldLabel(key)])} rows={rows.filter(item=>info.columns.some(key=>String(display(data,info,item,key)).toLowerCase().includes(search.toLowerCase())))}
-        render={(item,key)=>display(data,info,item,key)} action={item=><button className="text-button" onClick={()=>open(table,item)}>Open <ArrowUpRight size={14}/></button>}/>
+      <DataTable columns={columns} rows={rows.filter(item=>info.columns.some(key=>String(display(data,info,item,key)).toLowerCase().includes(search.toLowerCase())))}
+        render={(item,key)=>key==='vehicle'?<StaffVehicle vehicle={item} stock/>:recordCell(data,info,item,key)} action={item=><button className="text-button" onClick={()=>open(table,item)}>Open <ArrowUpRight size={14}/></button>}/>
     </div>}
     </main></div>
     {editor&&(!editor.record?.id||data[editor.section]?.some(record=>record.id===editor.record.id))&&
@@ -173,15 +176,29 @@ function Overview({data,reminders}){
   const current=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Gaborone',year:'numeric',month:'2-digit'}).format(new Date()).slice(0,7)
   const sold=data.deals?.filter(item=>item.stage==='sold'&&item.sold_at?.startsWith(current))||[]
   const needsRouting=data.leads?.filter(item=>!isSellerRequest(item.kind)&&!['closed','declined'].includes(item.status)&&(!item.assigned_to||!item.follow_up)).length||0
+  const available=data.vehicles?.filter(item=>item.status==='available')||[]
   return <><div className="metrics">
-    {[['Available vehicles',data.vehicles?.filter(item=>item.status==='available').length||0,CarFront],
+    {[['Available vehicles',available.length,CarFront],
       ['Sales this month',sold.length,FileText],['Sales revenue this month',pula(sold.reduce((sum,item)=>sum+item.agreed,0)),Wallet],
       ['Overdue reminders',reminders.filter(item=>item.overdue).length,Bell]].map(([label,value,Icon])=><div className="metric" key={label}><Icon size={20}/><span>{label}</span><strong>{value}</strong></div>)}
-  </div>{needsRouting>0&&<section className="staff-panel guided-empty">
+  </div>{available.length>0&&<section className="staff-panel">
+    <h2>Available stock</h2>
+    <div className="staff-vehicle-grid">{available.slice(0,4).map(vehicle=><StaffVehicle key={vehicle.id} vehicle={vehicle}/>)}</div>
+    {data.staff.role!=='sales'&&<a className="text-button stock-link" href={hrefFor('/admin/vehicles')}>View showroom <ArrowUpRight size={14}/></a>}
+  </section>}{needsRouting>0&&<section className="staff-panel guided-empty">
     <h2>Buyer enquiries need attention</h2><p>{needsRouting} {needsRouting===1?'enquiry needs':'enquiries need'} a salesperson or follow-up date.</p>
     <a className="button dark" href={hrefFor('/admin/leads')}>Open leads</a>
-  </section>}<section className="staff-panel"><h2>Upcoming follow-ups and instalments</h2><ReminderList items={reminders.slice(0,8)}/></section></>
+  </section>}<section className="staff-panel"><h2>Upcoming follow-ups and instalments</h2><ReminderList items={reminders.slice(0,8)} data={data}/></section></>
 }
-function ReminderList({items}){
-  return <div className="staff-panel reminder-panel">{!items.length?<p className="empty-row">No reminders due within three days.</p>:items.map(item=><a key={item.entity+item.id} href={hrefFor('/admin/'+item.entity)}><CalendarClock size={17}/><span>{item.label}</span><time dateTime={item.date} data-overdue={item.overdue}>{item.overdue ? 'Overdue · ' : ''}{item.date}</time><ArrowUpRight size={16}/></a>)}</div>
+function ReminderList({items,data}){
+  return <div className="staff-panel reminder-panel">{!items.length?<p className="empty-row">No reminders due within three days.</p>:items.map(item=>{
+    const vehicle=item.entity==='leads'
+      ? vehicleForLink(data,'leads',item.id)
+      : vehicleForLink(data,'deals',find(data,'instalments',item.id)?.deal_id)
+    return <a key={item.entity+item.id} href={hrefFor('/admin/'+item.entity)}>
+      <CalendarClock size={17}/>
+      {vehicle?<StaffVehicle vehicle={vehicle} stock><span>{item.label}</span></StaffVehicle>:<span>{item.label}</span>}
+      <time dateTime={item.date} data-overdue={item.overdue}>{item.overdue ? 'Overdue · ' : ''}{item.date}</time><ArrowUpRight size={16}/>
+    </a>
+  })}</div>
 }

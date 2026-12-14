@@ -9,7 +9,7 @@ const assert = (condition: unknown, message: string, status = 400) => {
 
 export async function staffVehicles(req: Request) {
   const { staff, admin } = await requireStaff(req);
-  const salesFields = "id,make,model,year,trim,status,price";
+  const salesFields = "id,make,model,year,trim,mileage,condition,colour,status,price,photos";
   const { data, error } = await admin.from("vehicles").select(staff.role === "sales" ? salesFields : "*")
     .eq("demo_stock", false).order("id", { ascending: false });
   if (error) throw httpError("Unable to load showroom records", 500);
