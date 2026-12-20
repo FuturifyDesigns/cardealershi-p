@@ -19,7 +19,6 @@
 .santa-services{padding-block:60px 76px}
 .santa-services h2,.santa-contact h2,.santa-about h2,.santa-about-cta h2{font-size:clamp(32px,4.1vw,56px);line-height:.97;letter-spacing:-.055em;margin:0 0 10px}
 .santa-services h2{margin-bottom:16px}
-.santa-home-lead{max-width:62ch;color:#c5ccd6;margin:0 0 28px;line-height:1.55}
 .santa-about p{max-width:52ch}
 .santa-about-actions{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:22px}
 .santa-buying{padding-block:28px}
@@ -57,10 +56,9 @@
 .santa-hours{white-space:pre-line;line-height:1.65}
 .footer-contact .santa-hours{margin:0;color:#cbd5e1}
 .santa-listing p{color:#b7c0cc;margin:0}
-.santa-service-carousel{width:min(100%,900px);margin-inline:auto}
-.motor-public .santa-service-card{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);align-items:center;gap:18px;min-width:0;padding:12px;background:linear-gradient(160deg,#202731,#151a22 74%);color:#f3f5f8;border:1px solid #465260;border-radius:14px;box-shadow:0 14px 34px #0003}
-.santa-service-carousel .santa-service-card{animation:santa-slide-in .45s ease-out}
-@keyframes santa-slide-in{from{opacity:.25;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+.santa-service-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,2vw,22px)}
+.motor-public .santa-service-card{display:grid;grid-template-rows:auto 1fr;min-width:0;padding:10px;background:linear-gradient(160deg,#202731,#151a22 74%);color:#f3f5f8;border:1px solid #465260;border-radius:14px;box-shadow:0 14px 34px #0003}
+.motor-public .santa-service-card:focus-within,.motor-public .santa-service-card:hover{border-color:#8998ad}
 .santa-service-photo{overflow:hidden;isolation:isolate;border-radius:8px;background:#151a22}
 .santa-service-photo img{display:block;width:100%;height:auto;aspect-ratio:1.58;object-fit:cover}
 .santa-service-copy{display:grid;grid-template-rows:auto 1fr auto;justify-items:start;gap:10px;padding:17px 10px 10px}
@@ -70,22 +68,51 @@
 .motor-public .santa-service-card .text-button svg{flex:none}
 .motor-public .santa-service-card .text-button:hover,.motor-public .santa-service-card .text-button:focus-visible{background:#3a4a5d;color:#fff;border-color:#c5d0de}
 [data-scroll-card]:focus-within [data-scroll-item]{opacity:1!important;transform:none!important}
+.featured-vehicles{padding-block:0 64px}
+.motor-public .featured-vehicles .section-heading{flex-wrap:wrap;gap:12px;margin-bottom:20px}
+.motor-public .featured-vehicles .section-heading h2{font-size:clamp(28px,3.5vw,44px)}
+.featured-vehicles .vehicle-photo>img{display:block;width:100%}
 .santa-public-empty{padding:clamp(25px,6vw,55px);margin-block:24px;background:#1a212b;border:1px solid #465260;border-radius:12px;color:#ecf1f6;text-align:center}
 .santa-public-empty h1,.santa-public-empty h3{margin:0 0 10px;color:#fff}
 .santa-public-empty p{max-width:50ch;margin:0 auto 16px;color:#d3dde8}
 .santa-public-empty p:last-child{margin-bottom:0}
+.motor-public .detail-page{padding-block:clamp(22px,4vw,42px) clamp(36px,6vw,72px)}
+.motor-public .detail-page .back-link{display:inline-flex;align-items:center;gap:8px}
+.motor-public .detail-layout{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:start;gap:clamp(16px,3vw,34px)}
 .detail-media{min-width:0}
-.detail-media .detail-photo img{display:block;width:100%;height:100%;object-fit:contain}
+.motor-public .detail-photo{aspect-ratio:4/3;background:#10151c;border:1px solid var(--santa-line);border-radius:14px}
+.detail-media .detail-photo img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain}
+.detail-photo-empty{display:grid;justify-items:center;gap:10px;color:#bdc8d6}
+.detail-photo-nav{position:absolute;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:44px;height:44px;border:1px solid #a6b6c080;border-radius:50%;color:#fff;background:#111721e8;cursor:pointer}
+.detail-photo-nav:hover{background:#303d50}
+.detail-photo-nav.previous{left:12px}
+.detail-photo-nav.next{right:12px}
+.detail-photo-counter{position:absolute;right:12px;bottom:12px;padding:5px 10px;border-radius:20px;background:#111721ee;color:#fff;font-size:12px}
 .detail-thumbnails{display:flex;gap:8px;overflow-x:auto;padding:10px 2px}
 .detail-thumbnails button{padding:2px;flex:none;border:2px solid transparent;border-radius:6px;overflow:hidden;cursor:pointer;background:#202833}
 .detail-thumbnails button[aria-pressed=true]{border-color:#f7f8fa}
 .detail-thumbnails img{display:block;object-fit:cover}
-.detail-content h2{font-size:20px;line-height:1.25;margin:18px 0 10px}
-.detail-specs{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:9px;margin:0}
-.detail-specs div{background:#eef1f5;border-radius:6px;padding:10px 12px;color:#182331}
-.detail-specs dt{font-size:12px;color:#3d5066}
-.detail-specs dd{margin:4px 0 0;font-weight:700}
-.detail-content .detail-whatsapp{margin-top:10px}
+.motor-public .detail-content,.detail-specification,.detail-information-notes{padding:clamp(18px,3vw,28px);border:1px solid var(--santa-line);border-radius:14px;background:linear-gradient(150deg,#202833,#151b24 85%);min-width:0}
+.detail-meta{display:flex;flex-wrap:wrap;align-items:center;gap:10px;color:#c4cfdd;font-size:13px}
+.motor-public .detail-meta .availability{color:#e8f3ed;background:#253832;border:1px solid #527664}
+.motor-public .detail-meta .availability.reserved{color:#f3e7d4;background:#392f25;border-color:#7d6447}
+.motor-public .detail-content h1{font-size:clamp(30px,4vw,55px);letter-spacing:-.045em;overflow-wrap:anywhere}
+.detail-pricing{margin:18px 0 20px;padding:14px 0;border-block:1px solid var(--santa-line)}
+.detail-pricing>span{font-size:13px;color:#c4cfdd}
+.detail-pricing .detail-price{margin:3px 0 0;font-size:clamp(26px,4vw,38px);line-height:1.1;color:#fff;overflow-wrap:anywhere}
+.detail-content .detail-actions{display:grid;grid-template-columns:1fr}
+.detail-content .detail-actions .button,.detail-content .detail-whatsapp{min-height:44px;justify-content:center;text-align:center}
+.motor-public .detail-content .detail-whatsapp{display:flex;margin-top:10px;border-color:#5f8978;background:#213730;color:#edf9f2}
+.motor-public .detail-content .detail-whatsapp:hover{background:#2d493e}
+.detail-information{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:start;gap:clamp(16px,3vw,34px);margin-top:20px}
+.detail-information h2{font-size:clamp(19px,2.3vw,25px);line-height:1.2;margin:0 0 12px}
+.detail-specs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px;margin:0}
+.detail-specs div{min-width:0;padding:10px 0;border-bottom:1px solid var(--santa-line)}
+.detail-specs dt{font-size:13px;color:#bcc9d8}
+.detail-specs dd{margin:3px 0 0;font-weight:700;color:#f1f5fa;overflow-wrap:anywhere}
+.detail-information-notes p{margin:0 0 9px;color:#d5deea;line-height:1.55;overflow-wrap:anywhere}
+.detail-information-notes p:last-child{margin-bottom:0}
+.detail-finance{border-top:1px solid var(--santa-line);margin-top:19px;padding-top:19px}
 .guided-empty{padding:clamp(18px,4vw,34px)}
 .guided-empty h2{margin:0 0 8px}
 .guided-empty p{margin:0 0 18px;color:#475569}
@@ -131,11 +158,12 @@
   .motor-public .santa-hero .hero-actions .button{min-height:42px;padding-inline:12px}
   .motor-public .page-hero-about .auto-gallery img,.motor-public .page-hero-contact .auto-gallery img{object-position:66% center}
   .santa-services{padding-block:38px 49px}
+  .motor-public .detail-layout,.detail-information{grid-template-columns:minmax(0,1fr)}
 }
 @media(max-width:620px){
   .santa-contact{grid-template-columns:1fr}
-  .motor-public .santa-service-card{grid-template-columns:1fr;gap:0}
-  .santa-service-copy{min-height:164px}
+  .santa-service-grid{grid-template-columns:minmax(0,1fr)}
+  .featured-vehicles{padding-bottom:38px}
   .santa-about-points{--branch-gap:21px;padding-left:var(--branch-gap)}
   .santa-about-points::before{left:0}
   .santa-about-points li::before,.santa-about-points li::after,.santa-about-points li:nth-child(even)::after{left:calc(-1 * var(--branch-gap))}
@@ -150,7 +178,6 @@
 }
 @media(prefers-reduced-motion:reduce){
   .motor-public .whatsapp-float:hover{transform:none}
-  .santa-service-carousel .santa-service-card{animation:none}
 }
 
 .motor-public .motor-hero.santa-hero .auto-gallery .gallery-current{transform:none}

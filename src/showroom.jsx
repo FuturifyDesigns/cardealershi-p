@@ -1,17 +1,17 @@
-import React,{useEffect,useState} from 'react'
+import React from 'react'
 import { ArrowRight,ArrowUpRight,Clock3,Mail,MapPin,Phone } from 'lucide-react'
 import { asset } from './api'
 import { hrefFor } from './routes'
-import { HeroGallery,useAutoAdvance,warmImages } from './gallery'
+import { HeroGallery } from './gallery'
 import { publicSettings } from './sample'
 
 export const showroomLink = hrefFor('/showroom')
 export const listingLink = hrefFor('/contact')+'#list-your-car'
 
 const services = [
-  {title:'Explore the showroom',image:'/santa/service-showroom.jpg',description:'Browse current listings and compare vehicle details and prices.',href:showroomLink,action:'See available vehicles'},
-  {title:'Plan a viewing',image:'/santa/service-viewing.jpg',description:'Ask about a vehicle or arrange a time to see it in person.',href:hrefFor('/contact'),action:'Contact Santa Motors'},
-  {title:'Sell your vehicle',image:'/santa/service-valuation.jpg',description:'Send details and photos for a valuation or consignment review.',href:listingLink,action:'Submit a vehicle'},
+  {title:'Browse the showroom',image:'/santa/service-browse.webp',description:'Compare current listings, prices, photos and specifications.',href:showroomLink,action:'See available vehicles'},
+  {title:'Enquire or book a viewing',image:'/santa/service-book-viewing.webp',description:'Ask about a vehicle, confirm availability or arrange a showroom visit.',href:hrefFor('/contact'),action:'Contact the team'},
+  {title:'Sell or consign your vehicle',image:'/santa/service-consignment.webp',description:'Send vehicle details and photos for a valuation or consignment review.',href:listingLink,action:'Submit a vehicle'},
 ]
 
 const aboutPoints = [
@@ -87,30 +87,18 @@ export function Hero({brand}){
   </section>
 }
 
-export function HomeIntro({brand}){
-  const [hovered,setHovered]=useState(false)
-  const [focused,setFocused]=useState(false)
-  const {frame,index}=useAutoAdvance(services.length,{paused:hovered||focused,interval:3800})
-  const service=services[index]
-  useEffect(()=>{warmImages(services.map(item=>item.image))},[])
+export function HomeIntro(){
   return <section className="shell santa-services" aria-labelledby="santa-services-heading">
-    <div className="santa-services-intro">
-      <h2 id="santa-services-heading">What we do</h2>
-      <p className="santa-home-lead">Buy, view or sell a vehicle with {brand.name} in Gaborone.</p>
-    </div>
-    <div className="santa-service-carousel" ref={frame} aria-live="off"
-      onPointerEnter={event=>{if(event.pointerType==='mouse')setHovered(true)}}
-      onPointerLeave={()=>setHovered(false)}
-      onFocus={()=>setFocused(true)}
-      onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setFocused(false)}}>
-      <article className="santa-service-card" key={service.title}>
-        <div className="santa-service-photo"><img src={asset(service.image)} width="764" height="508" alt="" loading="eager" decoding="async"/></div>
+    <h2 id="santa-services-heading">What we do</h2>
+    <div className="santa-service-grid">
+      {services.map(service=><article className="santa-service-card" key={service.title}>
+        <div className="santa-service-photo"><img src={asset(service.image)} width="960" height="640" alt="" loading="lazy" decoding="async"/></div>
         <div className="santa-service-copy">
           <h3>{service.title}</h3>
           <p>{service.description}</p>
           <a className="text-button" href={service.href}>{service.action} <ArrowUpRight size={16} aria-hidden="true"/></a>
         </div>
-      </article>
+      </article>)}
     </div>
   </section>
 }

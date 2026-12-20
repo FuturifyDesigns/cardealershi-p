@@ -32,7 +32,7 @@ test('mobile catalogue, filters, details, test-drive enquiry and private consign
   page.on('pageerror',error=>errors.push(error.message))
   await page.goto('/')
   await expect(page.getByRole('heading',{name:'SANTA MOTORS',exact:true})).toBeVisible()
-  await expect(page.locator('.vehicle-card')).toHaveCount(0)
+  await expect(page.getByRole('region',{name:'Featured vehicles'}).getByRole('link',{name:'Volkswagen Golf',exact:true})).toBeVisible()
   await page.getByRole('link',{name:'Browse showroom'}).click()
   await page.getByRole('combobox',{name:'Make',exact:true}).selectOption('Volkswagen')
   await expect(page.locator('.vehicle-card')).toHaveCount(1)
@@ -40,7 +40,16 @@ test('mobile catalogue, filters, details, test-drive enquiry and private consign
   await expect(page.getByRole('heading',{name:'Volkswagen Golf'})).toBeVisible()
   await page.getByRole('button',{name:'Show photo 2'}).click()
   await expect(page.getByRole('button',{name:'Show photo 2'})).toHaveAttribute('aria-pressed','true')
-  await expect(page.getByRole('link',{name:'Ask on WhatsApp'})).toHaveAttribute('href',/wa\.me.*SM-0003/)
+  await page.getByRole('button',{name:'Previous photo'}).click()
+  await expect(page.getByRole('button',{name:'Show photo 1'})).toHaveAttribute('aria-pressed','true')
+  const whatsapp=new URL(await page.getByRole('link',{name:'Ask on WhatsApp'}).getAttribute('href'))
+  expect(whatsapp.searchParams.get('text')).toMatch(/Volkswagen Golf listed at (P|BWP).*SM-0003/)
+  const specs=page.getByRole('region',{name:'Vehicle specifications'})
+  await expect(specs).toContainText('Stock number')
+  await expect(specs).toContainText('Transmission')
+  await expect(page.getByRole('heading',{name:'Financing enquiries'})).toBeVisible()
+  await expect(page.getByRole('button',{name:'Request reservation'})).toBeVisible()
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
   await page.getByRole('button',{name:'Request test drive'}).click()
   const dialog=page.getByRole('dialog')
   await dialog.getByLabel('Full name').fill('Showroom Browser')
@@ -273,7 +282,7 @@ test('public screens stay responsive and demo role signs into staff on mobile',a
   expect(publicData.vehicles.every(item=>!Object.hasOwn(item,'vin')&&!Object.hasOwn(item,'purchase_price'))).toBe(true)
 })
 
-test('homepage shows one service at a time and respects reduced motion',async({page})=>{
+test('homepage shows all three service cards on mobile and desktop',async({page})=>{
   await page.setViewportSize({width:390,height:620})
   await page.emulateMedia({reducedMotion:'no-preference'})
   await page.goto('/')
@@ -281,28 +290,25 @@ test('homepage shows one service at a time and respects reduced motion',async({p
   const photo=await page.locator('.santa-hero .auto-gallery').boundingBox()
   const heading=await page.getByRole('heading',{name:'SANTA MOTORS',exact:true}).boundingBox()
   expect(photo.y+photo.height).toBeLessThan(heading.y)
-  const carousel=page.locator('.santa-service-carousel')
-  await carousel.evaluate(element=>element.scrollIntoView({block:'center',behavior:'instant'}))
-  await expect(carousel.getByRole('button')).toHaveCount(0)
-  for(const [titleText,action,href] of [
-    ['Explore the showroom','See available vehicles','/showroom'],
-    ['Plan a viewing','Contact Santa Motors','/contact'],
-    ['Sell your vehicle','Submit a vehicle','/contact#list-your-car'],
+  const services=page.getByRole('region',{name:'What we do'})
+  await expect(services.getByRole('article')).toHaveCount(3)
+  for(const [titleText,action,href,image] of [
+    ['Browse the showroom','See available vehicles','/showroom','service-browse.webp'],
+    ['Enquire or book a viewing','Contact the team','/contact','service-book-viewing.webp'],
+    ['Sell or consign your vehicle','Submit a vehicle','/contact#list-your-car','service-consignment.webp'],
   ]){
-    await expect(carousel.getByRole('heading',{level:3})).toHaveText(titleText,{timeout:7500})
-    await expect(carousel.getByRole('article')).toHaveCount(1)
-    await expect(carousel.getByRole('link',{name:action})).toHaveAttribute('href',href)
+    const card=services.getByRole('article').filter({has:page.getByRole('heading',{name:titleText,exact:true})})
+    await expect(card.getByRole('link',{name:action})).toHaveAttribute('href',href)
+    const photo=card.locator('img')
+    await expect(photo).toHaveAttribute('src','/santa/'+image)
+    await photo.scrollIntoViewIfNeeded()
+    await expect.poll(()=>photo.evaluate(img=>img.naturalWidth)).toBe(960)
   }
-  await expect(carousel.getByRole('heading',{level:3})).toHaveText('Explore the showroom',{timeout:7500})
+  const mobile=await services.getByRole('article').evaluateAll(cards=>cards.map(card=>card.getBoundingClientRect().top))
+  expect(mobile[1]).toBeGreaterThan(mobile[0])
   await page.setViewportSize({width:1440,height:900})
-  const bounds=await carousel.boundingBox()
-  expect(Math.abs(bounds.x+bounds.width/2-720)).toBeLessThan(2)
-  await page.emulateMedia({reducedMotion:'reduce'})
-  await page.clock.install()
-  await page.goto('/')
-  await carousel.evaluate(element=>element.scrollIntoView({block:'center',behavior:'instant'}))
-  await page.clock.fastForward(6000)
-  await expect(carousel.getByRole('heading',{level:3})).toHaveText('Explore the showroom')
+  const desktop=await services.getByRole('article').evaluateAll(cards=>cards.map(card=>card.getBoundingClientRect().top))
+  expect(new Set(desktop).size).toBe(1)
 })
 
 test('empty showroom gives customers a next step',async({page})=>{
@@ -315,15 +321,18 @@ test('empty showroom gives customers a next step',async({page})=>{
   await expect(showroom.getByRole('heading',{name:'No vehicles are listed right now'})).toBeVisible()
   await expect(showroom.getByRole('link',{name:'Contact Santa Motors'})).toHaveAttribute('href','/contact')
   await expect(showroom.getByRole('combobox')).toHaveCount(0)
+  await page.goto('/')
+  await expect(page.getByRole('region',{name:'What we do'}).getByRole('article')).toHaveCount(3)
+  await expect(page.getByRole('region',{name:'Featured vehicles'})).toHaveCount(0)
 })
 
-test('about, contact, carousel and sign-in portal work from public navigation',async({page,request})=>{
+test('about, contact and sign-in portal work from public navigation',async({page,request})=>{
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.goto('/')
   await expect(page.locator('.motor-hero .auto-gallery img')).toHaveCount(2)
   await expect(page.getByRole('heading',{name:'SANTA MOTORS',exact:true})).toBeVisible()
   const services=page.getByRole('region',{name:'What we do',exact:true})
-  await expect(services.getByRole('heading',{level:3})).toHaveText('Explore the showroom')
+  await expect(services.getByRole('heading',{name:'Browse the showroom'})).toBeVisible()
   await expect(services.getByRole('link',{name:'See available vehicles'})).toHaveAttribute('href','/showroom')
   const nav=page.getByRole('navigation',{name:'Main navigation'})
   await nav.getByRole('link',{name:'About'}).click()
