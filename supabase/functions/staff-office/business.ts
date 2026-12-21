@@ -138,11 +138,11 @@ export async function saveRecord(admin: SupabaseClient, staff: Staff, table: str
         old.supplier_id === next.supplier_id, "A received order retains its vehicle, acquisition cost and supplier");
     }
     if (next.status === "received" && next.vehicle_id && old?.status !== "received") {
-      const { data: vehicle } = await admin.from("vehicles").select("status").eq("id", next.vehicle_id).single();
+      const { data: vehicle } = await admin.from("vehicles").select("status,photos").eq("id", next.vehicle_id).single();
       const { data: existing } = await admin.from("orders").select("id").eq("vehicle_id", next.vehicle_id).eq("status", "received").neq("id", id || 0).maybeSingle();
       assert(vehicle && vehicle.status !== "sold" && !existing, "Vehicle already has a received order or a final sale", 409);
       const vehicleUpdate: Record<string, unknown> = { purchase_price: next.cost, supplier_id: next.supplier_id };
-      if (vehicle.status === "incoming") vehicleUpdate.status = "available";
+      if (vehicle.status === "incoming" && Array.isArray(vehicle.photos) && vehicle.photos.some(Boolean)) vehicleUpdate.status = "available";
       await admin.from("vehicles").update(vehicleUpdate).eq("id", next.vehicle_id);
       await writeAudit(admin, staff.id, "receive purchase", "vehicles", next.vehicle_id, String(vehicleUpdate.status ?? ""));
     }

@@ -180,20 +180,27 @@ function StaffApp({brand}) {
 function Overview({data,reminders}){
   const current=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Gaborone',year:'numeric',month:'2-digit'}).format(new Date()).slice(0,7)
   const sold=data.deals?.filter(item=>item.stage==='sold'&&item.sold_at?.startsWith(current))||[]
-  const needsRouting=data.leads?.filter(item=>!isSellerRequest(item.kind)&&!['closed','declined'].includes(item.status)&&(!item.assigned_to||!item.follow_up)).length||0
+  const buyerLeads=data.leads?.filter(item=>!isSellerRequest(item.kind)&&!['closed','declined'].includes(item.status))||[]
+  const unassigned=buyerLeads.filter(item=>!item.assigned_to).length
+  const missingFollowUp=buyerLeads.filter(item=>!item.follow_up).length
+  const overdueInstalments=reminders.filter(item=>item.entity==='instalments'&&item.overdue)
   const available=data.vehicles?.filter(item=>item.status==='available')||[]
   return <><div className="metrics">
     {[['Available vehicles',available.length,CarFront],
       ['Sales this month',sold.length,FileText],['Sales revenue this month',pula(sold.reduce((sum,item)=>sum+item.agreed,0)),Wallet],
-      ['Overdue reminders',reminders.filter(item=>item.overdue).length,Bell]].map(([label,value,Icon])=><div className="metric" key={label}><Icon size={20}/><span>{label}</span><strong>{value}</strong></div>)}
+      ['Overdue instalments',overdueInstalments.length,Bell]].map(([label,value,Icon])=><div className="metric" key={label}><Icon size={20}/><span>{label}</span><strong>{value}</strong></div>)}
   </div>{available.length>0&&<section className="staff-panel">
     <h2>Available stock</h2>
     <div className="staff-vehicle-grid">{available.slice(0,4).map(vehicle=><StaffVehicle key={vehicle.id} vehicle={vehicle}/>)}</div>
     {data.staff.role!=='sales'&&<a className="text-button stock-link" href={hrefFor('/admin/vehicles')}>View showroom <ArrowUpRight size={14}/></a>}
-  </section>}{needsRouting>0&&<section className="staff-panel guided-empty">
-    <h2>Buyer enquiries need attention</h2><p>{needsRouting} {needsRouting===1?'enquiry needs':'enquiries need'} a salesperson or follow-up date.</p>
+  </section>}{(unassigned>0||missingFollowUp>0)&&<section className="staff-panel guided-empty overview-attention">
+    <h2>Buyer enquiries need attention</h2>
+    <ul><li>{unassigned} unassigned</li><li>{missingFollowUp} without a follow-up date</li></ul>
     <a className="button dark" href={hrefFor('/admin/leads')}>Open leads</a>
-  </section>}<section className="staff-panel"><h2>Upcoming follow-ups and instalments</h2><ReminderList items={reminders.slice(0,8)} data={data}/></section></>
+  </section>}{overdueInstalments.length>0&&<section className="staff-panel overview-attention">
+    <h2>Overdue instalments</h2><ReminderList items={overdueInstalments.slice(0,5)} data={data}/>
+    <a className="text-button" href={hrefFor('/admin/reminders')}>View all reminders <ArrowUpRight size={14}/></a>
+  </section>}<section className="staff-panel"><h2>Follow-ups and other payment reminders</h2><ReminderList items={reminders.filter(item=>item.entity!=='instalments'||!item.overdue).slice(0,8)} data={data}/></section></>
 }
 function ReminderList({items,data}){
   return <div className="staff-panel reminder-panel">{!items.length?<p className="empty-row">No reminders due within three days.</p>:items.map(item=>{

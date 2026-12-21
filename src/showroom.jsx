@@ -77,7 +77,7 @@ export function Hero({brand}){
       <div className="santa-hero-copy">
         <span className="santa-location" data-hero-reveal><MapPin size={14}/> {brand.location}</span>
         <h1 className="hero-brand" data-hero-reveal>{brand.name}</h1>
-        <p className="hero-lead" data-hero-reveal>Best of UK, Japanese & Singapore cars in Gaborone.</p>
+        <p className="hero-lead" data-hero-reveal>Explore vehicles imported from the UK, Japan and Singapore. View before you buy and ask for a written quote.</p>
         <div className="hero-actions">
           <a className="button accent" href={showroomLink} data-hero-reveal>Browse showroom <ArrowRight size={19}/></a>
           <a className="button outline light" href={hrefFor('/contact')} data-hero-reveal>Contact us <ArrowUpRight size={17}/></a>
@@ -118,7 +118,7 @@ export function About({brand}){
         <p className="overline" data-enter>Automotive dealership · Gaborone</p>
         <h2 data-enter>Meet Santa Motors</h2>
         <p data-enter>{brand.name} is a Gaborone dealership that helps customers find and view vehicles, ask about payment options, and submit cars for valuation or consignment.</p>
-        <p data-enter>Our focus is imported vehicles from the UK, Japan and Singapore. Each published listing shows the condition and details of the vehicle on offer.</p>
+        <p data-enter>We focus on vehicles imported from the UK, Japan and Singapore. Arrange a viewing before you buy and ask for a written quote covering the price and payment terms.</p>
         <div className="santa-about-actions">
           <a href={showroomLink} className="button outline">Open the showroom <ArrowUpRight size={17}/></a>
         </div>
@@ -188,6 +188,7 @@ export function ContactDetails({brand,detailed=false,plainPhone=false}){
 }
 
 export function Footer({brand,brandElement}){
+  const whatsapp=whatsappLink(brand) || whatsappLink(publicSettings)
   return <footer className="site-footer">
     <div className="shell footer-grid">
       <div className="footer-brand">{brandElement}<p>Find your next drive.</p></div>
@@ -195,6 +196,7 @@ export function Footer({brand,brandElement}){
       <div className="footer-nav footer-contact">
         <strong>Get in touch</strong>
         <ContactDetails brand={brand} plainPhone/>
+        {whatsapp && <a className="footer-whatsapp" href={whatsapp} target="_blank" rel="noopener noreferrer"><WhatsAppIcon size={18}/> WhatsApp</a>}
         <p className="santa-hours">{brand.hours || publicSettings.hours}</p>
         <SocialLinks brand={brand}/>
       </div>

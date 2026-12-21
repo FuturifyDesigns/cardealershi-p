@@ -20,7 +20,7 @@ const Staff = lazy(() => import('./staff'))
 const staticPreview = !useSupabase && (import.meta.env.VITE_STATIC_PREVIEW === '1' || window.location.hostname.endsWith('.github.io'))
 const listingFormRoute = '/showroom/list-your-car'
 const today = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Gaborone',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
-const initialFilters = {make:'',model:'',year:'',price:'',mileage:'',condition:''}
+const initialFilters = {make:'',model:'',bodyType:'',year:'',price:'',mileage:'',condition:''}
 
 export function Notice({error,children}) {
   return children ? <p className={'notice '+(error ? 'error' : 'success')} role={error ? 'alert' : 'status'}>{children}</p> : null
@@ -144,8 +144,12 @@ function App() {
   const makeOptions = [...new Set(records.map(item => item.make))].sort()
   const modelOptions = [...new Set(records.filter(item => !filters.make || filters.make === item.make).map(item => item.model))].sort()
   const yearOptions = [...new Set(records.map(item => item.year))].sort((a,b)=>b-a)
+  const bodyTypeOf = vehicle => String(vehicle.body_type || '').trim().toLowerCase()
+  const bodyTypeOptions = [...new Set(records.map(bodyTypeOf).filter(Boolean))].sort()
+    .map(type=>[type,type==='suv'?'SUV':title(type)])
   const filtered = records.filter(item => (!filters.make || item.make === filters.make) &&
     (!filters.model || item.model === filters.model) && (!filters.year || item.year >= Number(filters.year)) &&
+    (!filters.bodyType || bodyTypeOf(item) === filters.bodyType) &&
     (!filters.price || item.price <= Number(filters.price)*100) && (!filters.mileage || item.mileage <= Number(filters.mileage)) &&
     (!filters.condition || item.condition === filters.condition))
   if (sort === 'low') filtered.sort((a,b)=>a.price-b.price)
@@ -172,7 +176,8 @@ function App() {
         {records.length>0 && <><div className="filter-bar" aria-label="Showroom filters">
           {[
             ['make','Make','All makes',makeOptions],['model','Model','All models',modelOptions],['year','Year from','Any year',yearOptions],
-            ['price','Maximum price','Any price',[[150000,'P150,000'],[300000,'P300,000'],[500000,'P500,000'],[1000000,'P1,000,000']]],
+            ['bodyType','Body type','All body types',bodyTypeOptions],
+            ['price','Maximum price','Any price',[[75000,'P75,000'],[100000,'P100,000'],[150000,'P150,000'],[200000,'P200,000'],[300000,'P300,000'],[500000,'P500,000'],[1000000,'P1,000,000']]],
             ['mileage','Maximum mileage','Any mileage',[[25000,'25,000 km'],[50000,'50,000 km'],[100000,'100,000 km'],[150000,'150,000 km']]],
             ['condition','Condition','Any condition',[['new','New'],['used','Used']]],
           ].map(([key,label,placeholder,options])=><label key={key}>{label}<select value={filters[key]} onChange={event=>setFilters({...filters,[key]:event.target.value,...(key==='make' ? {model:''} : {})})}><option value="">{placeholder}</option>{options.map(item=><option key={Array.isArray(item)?item[0]:item} value={Array.isArray(item)?item[0]:item}>{Array.isArray(item)?item[1]:item}</option>)}</select></label>)}
@@ -180,7 +185,7 @@ function App() {
         <div className="sort-row"><button className="text-button" type="button" onClick={()=>setFilters(initialFilters)} disabled={!Object.values(filters).some(Boolean)}>Clear filters</button><label>Sort by <select value={sort} onChange={e=>setSort(e.target.value)}><option value="recent">Recently listed</option><option value="low">Lowest price</option><option value="high">Highest price</option><option value="mileage">Lowest mileage</option></select></label></div>
         <div className="cards">{filtered.map(item=><VehicleCard key={item.id} vehicle={item}/>)}</div></>}
         {mode !== 'loading' && !filtered.length && (records.length ? <div className="santa-public-empty">
-          <h3>No vehicles match your filters</h3><p>Try a different make, price range or mileage.</p>
+          <h3>No vehicles match your filters</h3><p>Try another body type, a wider budget or a different year.</p>
           <button className="button outline" onClick={()=>setFilters(initialFilters)}>Show all vehicles</button>
         </div> : <div className="santa-public-empty">
           <h3>{mode==='offline'?'The showroom is temporarily unavailable':'No vehicles are listed right now'}</h3>
@@ -330,8 +335,12 @@ function RequestForm({kind,record,mode,inline=false}) {
   async function submit(event) {
     event.preventDefault()
     setError('')
-    setBusy(true)
     const body = new FormData(event.currentTarget)
+    if (!String(body.get('email') || '').trim() && !String(body.get('phone') || '').trim()) {
+      setError('Enter an email address or telephone number so we can follow up.')
+      return
+    }
+    setBusy(true)
     if (kind !== 'valuation' || !inline) body.set('kind',kind)
     if (record) body.set('vehicle_id',record.id)
     try {setResult(await api('/requests',{method:'POST',body}))}
@@ -339,7 +348,7 @@ function RequestForm({kind,record,mode,inline=false}) {
     finally{setBusy(false)}
   }
   if (['preview','offline'].includes(mode)) return <EnquiriesUnavailable/>
-  if (result) return <div className="request-form"><CircleCheck size={38}/><h2>Request received</h2><p>Reference #{result.id}</p></div>
+  if (result) return <div className="request-form" role="status"><CircleCheck size={38}/><h2>Request received</h2><p>Santa Motors will use the contact details you provided to follow up.</p><p>Reference #{result.id}</p></div>
   return <form className="request-form" onSubmit={submit}>
     {!(inline&&kind==='valuation')&&<h2>{requestTitles[kind]}</h2>}
     {record && <p>{vehicleName(record)}</p>}

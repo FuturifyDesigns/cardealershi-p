@@ -309,7 +309,7 @@ export function RecordDialog({section,record:initialRecord,staff,data,close,chan
           <Photos paths={paths} links={record?.photoLinks} originals={record?.photos} remove={locked?null:index=>editPhotos(paths.filter((_,i)=>i!==index))}/>
           {!locked&&!publishDraft&&<>
             <input id={'field-'+key} type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={event=>{setFiles([...event.target.files]);editPhotos(paths)}}/>
-            <p className="field-hint">Upload JPEG, PNG or WebP files only. Image links are not accepted.</p>
+            <p className="field-hint">Add at least one vehicle photo before publishing. Upload JPEG, PNG or WebP files.</p>
           </>}
         </>:values
           ? <select id={'field-'+key} name={key} required={required&&!locked} disabled={locked} value={form[key]} onChange={onSelect}><option value="">Select {linkLabel.toLowerCase()}</option>{values.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>

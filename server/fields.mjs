@@ -101,7 +101,7 @@ export const permissions = {
 export const catalog = id => all(
   "SELECT id,make,model,year,mileage,transmission,fuel,colour,body_type,drivetrain,service_history,trim,condition,status,price,description,financing,photos FROM vehicles WHERE status IN ('available','reserved')"+
   (id ? ' AND id=?' : ' ORDER BY id DESC'), ...(id ? [id] : [])
-).map(row => ({...row,photos:JSON.parse(row.photos)}))
+).map(row => ({...row,photos:JSON.parse(row.photos)})).filter(row=>row.photos.some(Boolean))
 
 export function visible(table, staff, id = null) {
   const scope = {

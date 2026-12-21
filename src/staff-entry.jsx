@@ -28,7 +28,8 @@ export function EmptyModule({active,canAdd,onAdd,data,role}){
     orders:!data.suppliers?.length && ['Suppliers','/admin/suppliers'],
   }
   const dependency=dependencies[active]
-  return <section className="staff-panel guided-empty"><h2>{heading}</h2><p>{copy}</p>
+  const readOnlyShowroom=active==='vehicles'&&!canAdd
+  return <section className="staff-panel guided-empty"><h2>{heading}</h2><p>{readOnlyShowroom?'An owner or manager can add vehicles or approve a seller submission.':copy}</p>
     {active==='seller-requests' ? <a className="button dark" href={hrefFor('/contact')+'#list-your-car'}>{action}</a> :
       canAdd && (dependency ? <a className="button dark" href={hrefFor(dependency[1])}>Open {dependency[0]}</a> :
         <button className="button dark" onClick={onAdd}><Plus size={17}/>{action}</button>)}

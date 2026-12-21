@@ -121,11 +121,11 @@ export function saveRecord(table, staff, id, changes) {
           old.supplier_id === next.supplier_id,'A received order retains its vehicle, acquisition cost and supplier')
       }
       if (next.status === 'received' && next.vehicle_id && old?.status !== 'received') {
-        const vehicle = one('SELECT status FROM vehicles WHERE id=?',next.vehicle_id)
+        const vehicle = one('SELECT status,photos FROM vehicles WHERE id=?',next.vehicle_id)
         const existing = one("SELECT id FROM orders WHERE id<>? AND vehicle_id=? AND status='received'",id || 0,next.vehicle_id)
         assert(vehicle.status !== 'sold' && !existing,'Vehicle already has a received order or a final sale',409)
         const values = {purchase_price:next.cost,supplier_id:next.supplier_id}
-        if (vehicle.status === 'incoming') values.status = 'available'
+        if (vehicle.status === 'incoming' && JSON.parse(vehicle.photos || '[]').some(Boolean)) values.status = 'available'
         update('vehicles',next.vehicle_id,values)
         audit(staff,'receive purchase','vehicles',next.vehicle_id,values.status ?? null)
       }

@@ -62,7 +62,7 @@ async function catalogue() {
   ])
   if (error) fail(error.message, 500)
   return {
-    vehicles: (vehicles || []).map(row => ({ ...row, photos: asPhotos(row.photos) })),
+    vehicles: (vehicles || []).map(row => ({ ...row, photos: asPhotos(row.photos) })).filter(vehicle=>vehicle.photos.some(Boolean)),
     brand: withBrandDefaults(brand),
     demo: false,
     pollUpdates: true,
