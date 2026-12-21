@@ -306,7 +306,7 @@ export function RecordDialog({section,record:initialRecord,staff,data,close,chan
       {field.type==='textarea'
         ? <StableField as="textarea" id={'field-'+key} name={key} rows="3" required={required&&!locked} disabled={locked} readOnly={locked} value={form[key]} onChange={value=>setField(key,value)}/>
         : field.type==='photos'?<>
-          <Photos paths={paths} links={record?.photoLinks} originals={record?.photos} remove={locked?null:index=>editPhotos(paths.filter((_,i)=>i!==index))}/>
+          <Photos paths={paths} links={record?.photoLinks} originals={record?.photos} remove={locked?null:index=>editPhotos(paths.filter((_,i)=>i!==index))} reorder={locked ? null : next=>editPhotos(next)}/>
           {!locked&&!publishDraft&&<>
             <input id={'field-'+key} type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={event=>{setFiles([...event.target.files]);editPhotos(paths)}}/>
             <p className="field-hint">Add at least one vehicle photo before publishing. Upload JPEG, PNG or WebP files.</p>
@@ -393,8 +393,8 @@ export function RecordDialog({section,record:initialRecord,staff,data,close,chan
     </div>}
   </div></dialog>
 }
-function Photos({paths,links,originals,remove}){
-  return paths.length>0&&<div className="editor-photos">{paths.map((path,index)=><div key={path+index}>{(links ? links[originals.indexOf(path)] : path) ? <a href={asset(links ? links[originals.indexOf(path)] : path)} target="_blank" rel="noreferrer"><img src={asset(links ? links[originals.indexOf(path)] : path)} alt={'Vehicle photo '+(index+1)}/></a> : <span>Photo unavailable</span>}{remove&&<button className="text-button" type="button" onClick={()=>remove(index)}>Remove</button>}</div>)}</div>
+function Photos({paths,links,originals,remove,reorder}){
+  return paths.length>0&&<div className="editor-photos">{paths.map((path,index)=>{const src=links ? links[originals.indexOf(path)] : path; return <div key={path+index} className={index===0?'is-thumbnail':''}>{src ? <a href={asset(src)} target="_blank" rel="noreferrer"><img src={asset(src)} alt={'Vehicle photo '+(index+1)}/></a> : <span>Photo unavailable</span>}<small>{index===0?'Showroom thumbnail':''}</small>{remove&&index!==0&&<button className="text-button" type="button" onClick={()=>remove(index)}>Remove</button>}{reorder&&index>0&&<button className="text-button" type="button" onClick={()=>{const next=[...paths];[next[0],next[index]]=[next[index],next[0]];reorder(next)}}>Set as thumbnail</button>}</div>})}</div>
 }
 function DealInfo({record,summary,staff,open,wordEnabled}){
   return <><div className="record-actions"><Document wordEnabled={wordEnabled} type="quotation" id={record.id}>Quotation</Document>

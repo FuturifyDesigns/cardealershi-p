@@ -214,7 +214,7 @@ function EnquiriesUnavailable(){
 }
 
 function incompleteListing(vehicle) {
-  return !vehicle.trim || vehicle.mileage == null || !vehicle.transmission || !vehicle.fuel || !vehicle.colour || !vehicle.body_type || !vehicle.description
+  return !vehicle.trim || !(vehicle.mileage > 0) || !vehicle.transmission || vehicle.transmission === 'Not specified' || !vehicle.fuel || !vehicle.colour || !vehicle.body_type || !vehicle.description
 }
 
 function FeaturedVehicles({vehicles}) {
@@ -231,20 +231,19 @@ function FeaturedVehicles({vehicles}) {
 
 function VehicleCard({vehicle,featured=false}) {
   const detail = hrefFor('/vehicle/'+vehicle.id)
-  const featuredPhoto = featured && vehicle.photos?.find(Boolean)
+  const featuredPhoto = vehicle.photos?.find(Boolean)
   const label = [vehicle.year, vehicle.condition && title(vehicle.condition)].filter(Boolean).join(' · ')
   return <article className="vehicle-card">
     <a className="vehicle-photo" href={detail} aria-label={'View '+vehicleName(vehicle)}>
-      {featuredPhoto ? <img src={asset(featuredPhoto)} alt="" loading="lazy" decoding="async"/> :
-        vehicle.photos?.length ? <AutoGallery photos={vehicle.photos} label={vehicleName(vehicle)}/> : <CarFront size={68}/>}
+      {featuredPhoto ? <img src={asset(featuredPhoto)} alt="" loading="lazy" decoding="async"/> : <CarFront size={68}/>} 
       <span className={'availability '+vehicle.status}>{title(vehicle.status)}</span>
     </a>
     <div className="vehicle-body">
       {label && <p className="vehicle-label">{label}</p>}
       <h3><a href={detail}>{vehicle.make} {vehicle.model}</a></h3>
       <div className="spec-line">
-        {vehicle.mileage != null && <span><Gauge size={16}/>{distance(vehicle.mileage)}</span>}
-        {vehicle.transmission && <span><Settings2 size={16}/>{vehicle.transmission}</span>}
+        {vehicle.mileage > 0 && <span><Gauge size={16}/>{distance(vehicle.mileage)}</span>}
+        {vehicle.transmission && vehicle.transmission !== 'Not specified' && <span><Settings2 size={16}/>{vehicle.transmission}</span>}
         {vehicle.fuel && <span><Fuel size={16}/>{vehicle.fuel}</span>}
       </div>
       {!featured && incompleteListing(vehicle) && <p className="vehicle-note">Ask the office for more information about this vehicle.</p>}
