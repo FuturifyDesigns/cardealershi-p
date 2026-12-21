@@ -257,15 +257,21 @@ function VehicleDetail({vehicle,brand,mode,onRequest}) {
   const photos = (vehicle.photos || []).filter(Boolean)
   const [selectedPhoto,setPhoto] = useState(0)
   const photo = Math.min(selectedPhoto,Math.max(0,photos.length-1))
+  useEffect(()=>{
+    if (photos.length < 2) return undefined
+    const timer = window.setInterval(()=>setPhoto(current=>(current+1)%photos.length),5000)
+    return ()=>window.clearInterval(timer)
+  },[photos.length])
   const stockNumber = 'SM-'+String(vehicle.id).padStart(4,'0')
   const price = pula(vehicle.price)
   const name = vehicleName(vehicle)
+  const ask = 'Ask for more info on this'
+  const mileage = vehicle.mileage > 0 ? distance(vehicle.mileage) : ''
   const specs = [
     ['Year',vehicle.year],['Make',vehicle.make],['Model',vehicle.model],['Trim',vehicle.trim],
-    ['Mileage',vehicle.mileage != null ? distance(vehicle.mileage) : ''],['Transmission',vehicle.transmission],
-    ['Fuel',vehicle.fuel],['Colour',vehicle.colour],['Condition',vehicle.condition && title(vehicle.condition)],
-    ['Body type',vehicle.body_type],['Drivetrain',vehicle.drivetrain],['Stock number',stockNumber],
-  ].filter(([,value]) => value)
+    ['Mileage',mileage],['Transmission',vehicle.transmission],['Fuel',vehicle.fuel],['Colour',vehicle.colour],
+    ['Condition',vehicle.condition && title(vehicle.condition)],['Body type',vehicle.body_type],['Drivetrain',vehicle.drivetrain],['Stock number',stockNumber],
+  ].map(([label,value]) => [label,value || ask])
   const whatsapp = whatsappLink(brand,`Hi Santa Motors, I’m interested in the ${name} listed at ${price} (${stockNumber}). Is it available for a viewing?`)
   return <div className="shell detail-page">
     <a className="back-link" href={showroomLink}><ArrowLeft size={16}/> Back to showroom</a>
