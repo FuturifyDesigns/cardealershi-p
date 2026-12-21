@@ -394,7 +394,24 @@ export function RecordDialog({section,record:initialRecord,staff,data,close,chan
   </div></dialog>
 }
 function Photos({paths,links,originals,remove,reorder}){
-  return paths.length>0&&<div className="editor-photos">{paths.map((path,index)=>{const src=links ? links[originals.indexOf(path)] : path; return <div key={path+index} className={index===0?'is-thumbnail':''}>{src ? <a href={asset(src)} target="_blank" rel="noreferrer"><img src={asset(src)} alt={'Vehicle photo '+(index+1)}/></a> : <span>Photo unavailable</span>}<small>{index===0?'Showroom thumbnail':''}</small>{remove&&index!==0&&<button className="text-button" type="button" onClick={()=>remove(index)}>Remove</button>}{reorder&&index>0&&<button className="text-button" type="button" onClick={()=>{const next=[...paths];[next[0],next[index]]=[next[index],next[0]];reorder(next)}}>Set as thumbnail</button>}</div>})}</div>
+  const [frames,setFrames]=useState({})
+  return paths.length>0&&<div className="editor-photos">{paths.map((path,index)=>{
+    const src=links ? links[originals.indexOf(path)] : path
+    const frame=frames[index]||{fit:'cover',zoom:1,x:50,y:50}
+    const update=change=>setFrames(current=>({...current,[index]:{...frame,...change}}))
+    return <div key={path+index} className={index===0?'is-thumbnail':''}>
+      {src ? <a className="crop-preview" href={asset(src)} target="_blank" rel="noreferrer"><img src={asset(src)} alt={'Vehicle photo '+(index+1)} style={{objectFit:frame.fit,transform:`scale(${frame.zoom})`,objectPosition:`${frame.x}% ${frame.y}%`}}/></a> : <span>Photo unavailable</span>}
+      <small>{index===0?'Showroom thumbnail':''}</small>
+      {remove&&<div className="photo-tools" aria-label={'Crop controls for photo '+(index+1)}>
+        <button className="text-button" type="button" onClick={()=>update({fit:frame.fit==='cover'?'contain':'cover'})}>{frame.fit==='cover'?'Fit full image':'Fill frame'}</button>
+        <label>Zoom <input type="range" min="1" max="1.8" step=".05" value={frame.zoom} onChange={event=>update({zoom:Number(event.target.value)})}/></label>
+        <label>Horizontal <input type="range" min="0" max="100" value={frame.x} onChange={event=>update({x:Number(event.target.value)})}/></label>
+        <label>Vertical <input type="range" min="0" max="100" value={frame.y} onChange={event=>update({y:Number(event.target.value)})}/></label>
+      </div>}
+      {remove&&index!==0&&<button className="text-button" type="button" onClick={()=>remove(index)}>Remove</button>}
+      {reorder&&index>0&&<button className="text-button" type="button" onClick={()=>{const next=[...paths];[next[0],next[index]]=[next[index],next[0]];reorder(next)}}>Set as thumbnail</button>}
+    </div>
+  })}</div>
 }
 function DealInfo({record,summary,staff,open,wordEnabled}){
   return <><div className="record-actions"><Document wordEnabled={wordEnabled} type="quotation" id={record.id}>Quotation</Document>

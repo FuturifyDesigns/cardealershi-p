@@ -113,6 +113,10 @@ select{cursor:pointer}
 .thumbnails button{padding:0;border:2px solid transparent;border-radius:7px;overflow:hidden}
 .thumbnails button[aria-pressed=true]{border-color:#467344}
 .thumbnails img,.editor-photos img{width:82px;height:62px;object-fit:cover;border-radius:6px}
+.crop-preview{display:block;width:180px;height:120px;overflow:hidden;background:#e9eef2;border-radius:8px}
+.crop-preview img{width:100%;height:100%;transition:transform .15s ease}
+.photo-tools{display:grid;gap:4px;margin:6px 0;font-size:11px;color:var(--muted)}
+.photo-tools label{display:grid;grid-template-columns:70px 1fr;align-items:center;gap:4px}
 .sell-page{padding-block:55px 65px;display:grid;grid-template-columns:1fr 1fr;gap:50px}
 .sell-copy>p{max-width:450px;color:var(--muted)}
 .sell-copy ul{list-style:none;padding:0;display:grid;gap:12px;font-size:14px}
