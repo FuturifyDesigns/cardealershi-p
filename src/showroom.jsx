@@ -57,8 +57,8 @@ export function whatsappLink(brand,message='Hi Santa Motors, I’d like to enqui
   return url.href
 }
 
-export function WhatsAppFloat({brand}) {
-  const url=whatsappLink(brand)
+export function WhatsAppFloat({brand,message}) {
+  const url=whatsappLink(brand,message)
   if (!url) return null
   return <a className="whatsapp-float" href={url} target="_blank" rel="noopener noreferrer" aria-label="Chat with SANTA MOTORS on WhatsApp">
     <WhatsAppIcon size={29}/>
@@ -187,8 +187,8 @@ export function ContactDetails({brand,detailed=false,plainPhone=false}){
   </address>
 }
 
-export function Footer({brand,brandElement}){
-  const whatsapp=whatsappLink(brand) || whatsappLink(publicSettings)
+export function Footer({brand,brandElement,whatsappMessage}){
+  const whatsapp=whatsappLink(brand,whatsappMessage) || whatsappLink(publicSettings,whatsappMessage)
   return <footer className="site-footer">
     <div className="shell footer-grid">
       <div className="footer-brand">{brandElement}<p>Find your next drive.</p></div>

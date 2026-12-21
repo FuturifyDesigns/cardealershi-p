@@ -235,3 +235,64 @@
 @media(max-width:780px){
   .motor-public .site-header nav{background:var(--santa-navy)}
 }
+
+/* Vehicle detail: a single, cohesive premium showroom surface. */
+.motor-public .vehicle-detail-main{
+  background:radial-gradient(ellipse at 14% 0%,#294766 0%,transparent 48%),radial-gradient(ellipse at 100% 60%,#182f4c 0%,transparent 55%),linear-gradient(155deg,#13283f,#091727 72%);
+  color:#f5f7fa;
+}
+.motor-public .detail-page{width:min(1240px,calc(100% - 64px));padding-block:clamp(24px,4vw,48px) clamp(40px,6vw,80px)}
+.motor-public .detail-page .back-link{color:#c9d8e9;font-size:14px;min-height:32px}
+.motor-public .detail-page .back-link:hover{color:#fff}
+.motor-public .detail-layout{gap:clamp(16px,3vw,32px);grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);margin-top:18px}
+.motor-public .detail-photo{isolation:isolate;aspect-ratio:4/3;background:#162c43;border-color:#ffffff25;border-radius:16px;box-shadow:0 18px 45px #06101a30}
+.detail-media .detail-photo .detail-photo-backdrop{object-fit:cover;filter:blur(23px) brightness(.48) saturate(.85);transform:scale(1.12);pointer-events:none}
+.detail-media .detail-photo .detail-photo-image{object-fit:contain;animation:detail-image-in .36s ease-out;pointer-events:none}
+@keyframes detail-image-in{from{opacity:.65}to{opacity:1}}
+.detail-photo-nav{z-index:2;background:#0e1e2bd9;border-color:#ffffff50}
+.detail-photo-counter{z-index:2;background:#0e1e2bd9}
+.detail-thumbnails{display:grid;grid-template-columns:repeat(auto-fit,minmax(65px,1fr));gap:7px;padding:10px 0 0;overflow:visible}
+.detail-thumbnails button{min-width:0;width:100%;padding:2px;border-radius:8px;background:#162a41;border-color:#ffffff20;aspect-ratio:1.4}
+.detail-thumbnails button[aria-pressed=true]{border-color:#e7f1fc}
+.detail-thumbnails button img{width:100%;height:100%;object-fit:cover;border-radius:4px}
+.motor-public .detail-content,.motor-public .detail-specification,.motor-public .detail-information-notes{--santa-line:#ffffff24;background:linear-gradient(145deg,#213b56aa,#12253bbb);border:1px solid #ffffff26;border-radius:16px;box-shadow:0 16px 40px #030d1824;padding:clamp(18px,2.7vw,30px);color:#f5f7fa}
+.motor-public .detail-content h1{color:#f8fafc;font-size:clamp(32px,4.2vw,58px);line-height:1.05;margin:8px 0 0}
+.motor-public .detail-content .overline{font-size:12px;letter-spacing:.07em;text-transform:none;line-height:1.5;color:#c7d5e5}
+.detail-pricing{margin:20px 0;padding:18px 0}
+.detail-pricing .detail-price{color:#fff;font-size:clamp(30px,3.7vw,46px);font-variant-numeric:tabular-nums;letter-spacing:-.035em}
+.motor-public .detail-content .button{border-radius:8px;min-height:48px;text-transform:none;letter-spacing:0;font-size:14px;overflow-wrap:anywhere}
+.motor-public .detail-content .button.dark{background:#eff4fa;border-color:#eff4fa;color:#12283f}
+.motor-public .detail-content .button.dark:hover{background:#d4e2f1;border-color:#d4e2f1;color:#12283f}
+.motor-public .detail-content .button.outline:not(.detail-whatsapp){background:#ffffff09;border-color:#ffffff35;color:#f5f7fa}
+.motor-public .detail-content .button.outline:not(.detail-whatsapp):hover{background:#ffffff18;color:#fff}
+.motor-public .detail-content .detail-whatsapp{background:#153f35;border-color:#5d9d87;color:#f1fff7}
+.motor-public .detail-content .coming-soon{color:#c7d5e5}
+.detail-information{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:clamp(16px,3vw,32px);margin-top:26px}
+.detail-information h2{font-size:clamp(20px,2.3vw,26px);font-weight:700;letter-spacing:-.025em;color:#fff;margin-bottom:18px}
+.detail-specs{gap:0 22px}
+.detail-specs div{padding:14px 0}
+.detail-specs dt{color:#b7c9dc;font-size:12px}
+.detail-specs dd{font-size:15px;line-height:1.4;font-weight:600;color:#f5f7fa}
+.detail-specs dd.spec-unknown{font-weight:400;font-size:13px;color:#b7c9dc}
+.detail-information-notes p{font-size:14px;line-height:1.75;color:#d5e1ed}
+.detail-finance{margin-top:24px;padding-top:24px}
+@media(max-width:780px){
+  .motor-public .detail-page{width:calc(100% - 32px)}
+  .motor-public .detail-layout,.detail-information{grid-template-columns:minmax(0,1fr);gap:16px}
+  .detail-information{margin-top:16px}
+  .detail-thumbnails{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .motor-public .detail-photo{aspect-ratio:4/3}
+}
+@media(max-width:400px){
+  .motor-public .detail-page{width:calc(100% - 24px)}
+  .detail-specs{column-gap:12px}
+  .detail-photo-nav.previous{left:8px}.detail-photo-nav.next{right:8px}
+  .detail-photo-counter{right:8px;bottom:8px}
+}
+@media(prefers-reduced-motion:reduce){.detail-media .detail-photo .detail-photo-image{animation:none}}
+
+/* Keep the admin photo framing controls within narrow record dialogs. */
+.editor-photos>div{min-width:0;max-width:100%}
+.editor-photos .crop-preview{max-width:100%}
+.editor-photos .crop-preview img{width:100%;height:100%}
+.editor-photos .photo-tools input[type=range]{width:100%;min-width:0}

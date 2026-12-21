@@ -12,7 +12,6 @@ import { publicSettings } from './sample'
 import { About, ContactPage, Footer, Hero, HomeIntro, PageHero, WhatsAppFloat, listingLink, showroomLink, whatsappLink } from './showroom'
 import './style.css'
 import './showroom.css'
-import { AutoGallery } from './gallery'
 import './refinements.css'
 import './santa.css'
 
@@ -163,12 +162,12 @@ function App() {
       <button className="icon-button mobile-menu" type="button" aria-label={menu ? 'Close menu' : 'Open menu'} aria-expanded={menu} onClick={()=>setMenu(!menu)}>{menu ? <X/> : <Menu/>}</button>
       <nav aria-label="Main navigation" className={menu ? 'open' : ''}>
         <a href={hrefFor('/')} aria-current={home ? 'page' : undefined}>Home</a>
-        <a href={hrefFor('/showroom')} aria-current={(showroom || listingForm) ? 'page' : undefined}>Showroom</a>
+        <a href={hrefFor('/showroom')} aria-current={(showroom || listingForm || activeRecord) ? 'page' : undefined}>Showroom</a>
         <a href={hrefFor('/about')} aria-current={route==='/about' ? 'page' : undefined}>About</a>
         <a href={hrefFor('/contact')} aria-current={route==='/contact' ? 'page' : undefined}>Contact</a>
       </nav>
     </div></header>
-    <main id="main-content" tabIndex={-1} ref={main}>
+    <main id="main-content" className={activeRecord?'vehicle-detail-main':undefined} tabIndex={-1} ref={main}>
       {home && <><Hero brand={brand}/><HomeIntro/><FeaturedVehicles vehicles={records}/></>}
       {showroom && <PageHero heading="Showroom" section="showroom"/>}
       {showroom && <section className="catalogue shell" id="browse" aria-label="Showroom vehicles">
@@ -203,18 +202,14 @@ function App() {
         <a className="button outline" href={showroomLink}>Back to showroom <ArrowRight size={16}/></a>
       </div>}
     </main>
-    <Footer brand={brand} brandElement={<Brand brand={brand} light/>}/>
-    <WhatsAppFloat brand={brand}/>
+    <Footer brand={brand} brandElement={<Brand brand={brand} light/>} whatsappMessage={activeRecord?vehicleWhatsAppMessage(activeRecord):undefined}/>
+    <WhatsAppFloat brand={brand} message={activeRecord?vehicleWhatsAppMessage(activeRecord):undefined}/>
     {form && <RequestDialog form={form} close={closeForm} mode={mode}/>}
   </div>
 }
 
 function EnquiriesUnavailable(){
   return <p className="coming-soon">Online enquiries are temporarily unavailable. Please contact the dealership directly.</p>
-}
-
-function incompleteListing(vehicle) {
-  return !vehicle.trim || !(vehicle.mileage > 0) || !vehicle.transmission || vehicle.transmission === 'Not specified' || !vehicle.fuel || !vehicle.colour || !vehicle.body_type || !vehicle.description
 }
 
 function FeaturedVehicles({vehicles}) {
@@ -243,24 +238,40 @@ function VehicleCard({vehicle,featured=false}) {
       <h3><a href={detail}>{vehicle.make} {vehicle.model}</a></h3>
       <div className="spec-line">
         {vehicle.mileage > 0 && <span><Gauge size={16}/>{distance(vehicle.mileage)}</span>}
-        {vehicle.transmission && vehicle.transmission !== 'Not specified' && <span><Settings2 size={16}/>{vehicle.transmission}</span>}
-        {vehicle.fuel && <span><Fuel size={16}/>{vehicle.fuel}</span>}
+        {knownSpec(vehicle.transmission) && <span><Settings2 size={16}/>{vehicle.transmission}</span>}
+        {knownSpec(vehicle.fuel) && <span><Fuel size={16}/>{vehicle.fuel}</span>}
       </div>
-      {!featured && incompleteListing(vehicle) && <p className="vehicle-note">Ask the office for more information about this vehicle.</p>}
       <div className="vehicle-bottom"><strong>{pula(vehicle.price)}</strong><a className="round-link" href={detail} aria-label={'Details for '+vehicleName(vehicle)}><ArrowUpRight size={19}/></a></div>
     </div>
   </article>
 }
 
+const knownSpec = value => value != null && String(value).trim() !== '' && !/^(not specified|unknown|n\/a|ask for more info on this|to be confirmed)$/i.test(String(value).trim())
+function vehicleWhatsAppMessage(vehicle) {
+  const stock = 'SM-'+String(vehicle.id).padStart(4,'0')
+  const details = [vehicle.trim,vehicle.fuel,vehicle.transmission,vehicle.colour].filter(knownSpec)
+  if(vehicle.mileage > 0) details.push(distance(vehicle.mileage))
+  return `Hi Santa Motors, I'm interested in the ${vehicleName(vehicle)} listed at ${pula(vehicle.price)} (${stock}).${details.length?'\nDetails: '+details.join(' · '):''}\nListing: ${window.location.href}\nCould you please confirm availability and arrange a viewing?`
+}
+
 function VehicleDetail({vehicle,brand,mode,onRequest}) {
   const photos = (vehicle.photos || []).filter(Boolean)
   const [selectedPhoto,setPhoto] = useState(0)
+  const [paused,setPaused] = useState(false)
+  const detailRef = useRef(null)
   const photo = Math.min(selectedPhoto,Math.max(0,photos.length-1))
   useEffect(()=>{
-    if (photos.length < 2) return undefined
-    const timer = window.setInterval(()=>setPhoto(current=>(current+1)%photos.length),5000)
-    return ()=>window.clearInterval(timer)
-  },[photos.length])
+    if (photos.length < 2 || paused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined
+    const timer = window.setTimeout(()=>setPhoto(current=>(current+1)%photos.length),5000)
+    return ()=>window.clearTimeout(timer)
+  },[photos.length,photo,paused])
+  useLayoutEffect(()=>{
+    const motion=gsap.matchMedia(detailRef.current)
+    motion.add('(prefers-reduced-motion: no-preference)',()=>{
+      gsap.from('.detail-reveal',{opacity:0,y:16,duration:.55,stagger:.09,ease:'power2.out',clearProps:'opacity,transform'})
+    })
+    return ()=>motion.revert()
+  },[vehicle.id])
   const stockNumber = 'SM-'+String(vehicle.id).padStart(4,'0')
   const price = pula(vehicle.price)
   const name = vehicleName(vehicle)
@@ -270,26 +281,26 @@ function VehicleDetail({vehicle,brand,mode,onRequest}) {
     ['Year',vehicle.year],['Make',vehicle.make],['Model',vehicle.model],['Trim',vehicle.trim],
     ['Mileage',mileage],['Transmission',vehicle.transmission],['Fuel',vehicle.fuel],['Colour',vehicle.colour],
     ['Condition',vehicle.condition && title(vehicle.condition)],['Body type',vehicle.body_type],['Drivetrain',vehicle.drivetrain],['Stock number',stockNumber],
-  ].map(([label,value]) => [label,value || ask])
-  const whatsapp = whatsappLink(brand,`Hi Santa Motors, I’m interested in the ${name} listed at ${price} (${stockNumber}). Is it available for a viewing?`)
-  return <div className="shell detail-page">
+  ].map(([label,value]) => [label,knownSpec(value)?value:ask])
+  const whatsapp = whatsappLink(brand,vehicleWhatsAppMessage(vehicle))
+  return <div className="shell detail-page" ref={detailRef}>
     <a className="back-link" href={showroomLink}><ArrowLeft size={16}/> Back to showroom</a>
     <div className="detail-layout">
-      <section className="detail-media" aria-label="Vehicle gallery">
+      <section className="detail-media detail-reveal" aria-label="Vehicle gallery" onMouseEnter={()=>setPaused(true)} onMouseLeave={()=>setPaused(false)} onFocusCapture={()=>setPaused(true)} onBlurCapture={event=>{if(!event.currentTarget.contains(event.relatedTarget))setPaused(false)}}>
         <div className="detail-photo">
-          {photos.length ? <img src={asset(photos[photo])} alt={name+' photo '+(photo+1)} fetchPriority={photo===0?'high':'auto'}/> :
+          {photos.length ? <><img className="detail-photo-backdrop" src={asset(photos[photo])} alt="" aria-hidden="true"/><img className="detail-photo-image" key={photos[photo]} src={asset(photos[photo])} alt={name+' photo '+(photo+1)} fetchPriority={photo===0?'high':'auto'}/></> :
             <div className="detail-photo-empty"><CarFront size={60} aria-hidden="true"/><span>Photos coming soon</span></div>}
           {photos.length>1 && <>
             <button type="button" className="detail-photo-nav previous" aria-label="Previous photo" onClick={()=>setPhoto((photo+photos.length-1)%photos.length)}><ChevronLeft size={23}/></button>
             <button type="button" className="detail-photo-nav next" aria-label="Next photo" onClick={()=>setPhoto((photo+1)%photos.length)}><ChevronRight size={23}/></button>
-            <span className="detail-photo-counter" aria-live="polite">Photo {photo+1} of {photos.length}</span>
+            <span className="detail-photo-counter">Photo {photo+1} of {photos.length}</span>
           </>}
         </div>
         {photos.length>1 && <div className="detail-thumbnails" role="group" aria-label="Vehicle photos">
           {photos.map((path,index)=><button type="button" key={path+index} aria-label={'Show photo '+(index+1)} aria-pressed={photo===index} onClick={()=>setPhoto(index)}><img src={asset(path)} alt="" width="98" height="68" loading="lazy"/></button>)}
         </div>}
       </section>
-      <div className="detail-content">
+      <div className="detail-content detail-reveal">
         <div className="detail-meta"><span className={'availability '+vehicle.status}>{title(vehicle.status)}</span><span>{stockNumber}</span></div>
         <p className="overline">{[vehicle.year,vehicle.trim].filter(Boolean).join(' · ')}</p>
         <h1>{vehicle.make} {vehicle.model}</h1>
@@ -303,12 +314,12 @@ function VehicleDetail({vehicle,brand,mode,onRequest}) {
       </div>
     </div>
     <div className="detail-information">
-      <section className="detail-specification" aria-labelledby="vehicle-specs-heading">
+      <section className="detail-specification detail-reveal" aria-labelledby="vehicle-specs-heading">
         <h2 id="vehicle-specs-heading">Vehicle specifications</h2>
-        <dl className="detail-specs">{specs.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+        <dl className="detail-specs">{specs.map(([label,value])=><div key={label}><dt>{label}</dt><dd className={value===ask?'spec-unknown':undefined}>{value}</dd></div>)}</dl>
       </section>
-      <div className="detail-information-notes">
-        <section className="detail-notes"><h2>Condition and service history</h2>
+      <div className="detail-information-notes detail-reveal">
+        <section className="detail-notes"><h2>About this vehicle</h2>
           {vehicle.description && <p className="preserve">{vehicle.description}</p>}
           <p className="preserve">{vehicle.service_history || 'Ask Santa Motors which service records are available for this vehicle.'}</p>
         </section>

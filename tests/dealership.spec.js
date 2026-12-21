@@ -47,6 +47,17 @@ test('mobile catalogue, filters, details, test-drive enquiry and private consign
   await expect(page.getByRole('button',{name:'Show photo 1'})).toHaveAttribute('aria-pressed','true')
   const whatsapp=new URL(await page.getByRole('link',{name:'Ask on WhatsApp'}).getAttribute('href'))
   expect(whatsapp.searchParams.get('text')).toMatch(/Volkswagen Golf listed at (P|BWP).*SM-0003/)
+  expect(whatsapp.searchParams.get('text')).toContain('/vehicle/3')
+  const floatingWhatsApp=new URL(await page.getByRole('link',{name:'Chat with SANTA MOTORS on WhatsApp'}).getAttribute('href'))
+  expect(floatingWhatsApp.searchParams.get('text')).toBe(whatsapp.searchParams.get('text'))
+  await expect(page.locator('.detail-price')).toHaveCSS('color','rgb(255, 255, 255)')
+  await expect(page.locator('.detail-photo-image')).toHaveCSS('object-fit','contain')
+  for(const width of [320,375,768,1440]){
+    await page.setViewportSize({width,height:812})
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
+    await expect(page.locator('.detail-photo-image')).toBeVisible()
+  }
+  await page.setViewportSize({width:375,height:812})
   const specs=page.getByRole('region',{name:'Vehicle specifications'})
   await expect(specs).toContainText('Stock number')
   await expect(specs).toContainText('Transmission')
@@ -342,11 +353,9 @@ test('homepage shows all three service cards on mobile and desktop',async({page}
   expect(new Set(desktop).size).toBe(1)
 })
 
-test('empty showroom gives customers a next step',async({page})=>{
-  await page.route('**/api/catalogue',async route=>{
-    const response=await route.fetch()
-    await route.fulfill({response,json:{...await response.json(),vehicles:[]}})
-  })
+test('empty showroom gives customers a next step',async({page,request})=>{
+  const catalogue=await (await request.get('/api/catalogue')).json()
+  await page.route('**/api/catalogue',route=>route.fulfill({json:{...catalogue,vehicles:[]}}))
   await page.goto('/showroom')
   const showroom=page.getByRole('region',{name:'Showroom vehicles'})
   await expect(showroom.getByRole('heading',{name:'No vehicles are listed right now'})).toBeVisible()
@@ -411,7 +420,7 @@ test('about, contact and sign-in portal work from public navigation',async({page
   await expect(page.getByRole('heading',{name:'Sign in',exact:true})).toBeVisible()
 })
 
-test('hero and card galleries autoplay with distinct images and reduced-motion support',async({page})=>{
+test('hero galleries autoplay and showroom cards use static thumbnails',async({page})=>{
   await page.goto('/')
   const gallery=page.locator('.motor-hero .auto-gallery')
   const first=await gallery.locator('.gallery-current').getAttribute('src')
@@ -431,15 +440,12 @@ test('hero and card galleries autoplay with distinct images and reduced-motion s
     }
   }
   await page.goto('/showroom')
-  const card=page.locator('.vehicle-card .auto-gallery').first()
-  await expect(card.locator('img')).toHaveCount(2)
-  expect(await card.locator('img').evaluateAll(images=>images.every(img=>img.loading==='eager'))).toBe(true)
-  await card.scrollIntoViewIfNeeded()
-  const firstCard=await card.locator('.gallery-current').getAttribute('src')
-  await expect(card.locator('.gallery-current')).not.toHaveAttribute('src',firstCard,{timeout:9500})
+  const card=page.locator('.vehicle-card .vehicle-photo').first()
+  await expect(card.locator('img')).toHaveCount(1)
+  await expect(card.locator('.auto-gallery')).toHaveCount(0)
+  const firstCard=await card.locator('img').getAttribute('src')
   await page.emulateMedia({reducedMotion:'reduce'})
-  const lockedFrame=await card.locator('.gallery-current').getAttribute('src')
-  await expect(card.locator('.gallery-current')).toHaveAttribute('src',lockedFrame)
+  await expect(card.locator('img')).toHaveAttribute('src',firstCard)
   await expect(page.locator('.vehicle-card a').first()).toHaveCSS('-webkit-tap-highlight-color','rgba(0, 0, 0, 0)')
 })
 
